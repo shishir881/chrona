@@ -1,0 +1,370 @@
+"""Narwhals-backed frame adapter for pandas and polars.
+
+Only this module (and ``arrays.py``) may import pandas or polars, and it imports
+them lazily so Chrona works when exactly one of them is installed. Everything
+else in Chrona talks to :class:`Frame`.
+"""
+
+from __future__ import annotations
+
+import zlib
+from collections.abc import Mapping, Sequence
+from datetime import date, datetime, timedelta
+from typing import Any, Final, Literal
+
+import narwhals as nw
+import numpy as np
+
+from chrona.backends._common import (
+    AlignmentError,
+    FrameError,
+    RowDiff,
+    UnsupportedBackendError,
+    freeze,
+    hash_values,
+    is_missing,
+    quantile_index,
+    unique_in_order,
+    values_equal,
+)
+
+AlterMode = Literal["noise", "flip", "missing"]
+_NULL_SENTINEL: Final = "__chrona_null__"
+
+
+def _backend_of(native: Any) -> str:
+    module = type(native).__module__.split(".")[0]
+    if module in {"pandas", "polars"}:
+        return module
+    raise UnsupportedBackendError(f"unsupported frame type: {type(native).__name__}")
+
+
+def _kind_of_dtype(dtype: Any) -> str:
+    if dtype == nw.Boolean:
+        return "bool"
+    if dtype == nw.String:
+        return "string"
+    if dtype == nw.Categorical:
+        return "categorical"
+    if dtype == nw.Date:
+        return "date"
+    if isinstance(dtype, nw.Datetime) or dtype == nw.Datetime:
+        return "datetime"
+    if dtype == nw.Duration:
+        return "duration"
+    if dtype.is_numeric():
+        return "numeric"
+    return "other"
+
+
+def _rotate(value: Any, observed: Sequence[Any], step: int = 1) -> Any:
+    if not observed:
+        return value
+    keys = [freeze(item) for item in observed]
+    try:
+        index = keys.index(freeze(value))
+    except ValueError:
+        return observed[0]
+    return observed[(index + step) % len(observed)]
+
+
+def _alter_one(
+    value: Any,
+    kind: str,
+    mode: AlterMode,
+    rng: np.random.Generator,
+    observed: Sequence[Any],
+    scale: float,
+) -> Any:
+    if is_missing(value):
+        return value
+    if mode == "missing":
+        return None
+    if mode == "flip":
+        if kind == "numeric":
+            return -value
+        if kind == "bool":
+            return not bool(value)
+        if kind in {"datetime", "date", "duration"}:
+            return value - timedelta(days=365)
+        return _rotate(value, observed, step=1)
+    # noise
+    if kind == "numeric":
+        return value + float(rng.normal()) * scale
+    if kind == "bool":
+        return bool(rng.integers(0, 2))
+    if kind == "datetime":
+        return value + timedelta(days=365)
+    if kind == "date":
+        return value + timedelta(days=365)
+    if kind == "duration":
+        return value + timedelta(days=365)
+    return _rotate(value, observed, step=1)
+
+
+def _cutoff_lookup(cutoffs: Mapping[Any, Any]) -> dict[Any, Any]:
+    return {freeze(key): value for key, value in cutoffs.items()}
+
+
+class Frame:
+    """Backend-neutral wrapper around a pandas or polars eager frame."""
+
+    __slots__ = ("_df", "_native")
+
+    def __init__(self, native: Any) -> None:
+        backend = _backend_of(native)
+        del backend
+        wrapped = nw.from_native(native)
+        if hasattr(wrapped, "collect"):
+            wrapped = wrapped.collect()
+        self._df: Any = wrapped
+        self._native: Any = wrapped.to_native()
+
+    @classmethod
+    def _from_wrapped(cls, wrapped: Any) -> Frame:
+        obj = cls.__new__(cls)
+        obj._df = wrapped
+        obj._native = wrapped.to_native()
+        return obj
+
+    @classmethod
+    def from_native(cls, native: Any) -> Frame:
+        return cls(native)
+
+    # -- introspection -------------------------------------------------
+    def backend(self) -> str:
+        return _backend_of(self._native)
+
+    def columns(self) -> list[str]:
+        return [str(name) for name in self._df.columns]
+
+    def height(self) -> int:
+        return int(self._df.shape[0])
+
+    def is_empty(self) -> bool:
+        return self.height() == 0
+
+    def column(self, name: str) -> list[Any]:
+        if name not in self.columns():
+            raise FrameError(f"column not found: {name}")
+        return list(self._df[name].to_list())
+
+    def schema(self) -> dict[str, str]:
+        return {str(name): _kind_of_dtype(dtype) for name, dtype in self._df.schema.items()}
+
+    def to_native(self) -> Any:
+        return self._native
+
+    def take(self, positions: Sequence[int]) -> Frame:
+        positions = list(positions)
+        if not positions:
+            return Frame._from_wrapped(self._df.head(0))
+        if any(position < 0 or position >= self.height() for position in positions):
+            raise FrameError("row position out of range")
+        if self.backend() == "pandas":
+            return Frame._from_wrapped(nw.from_native(self._native.iloc[positions]))
+        return Frame._from_wrapped(nw.from_native(self._native[positions]))
+
+    # -- selection -----------------------------------------------------
+    def sort_by(self, keys: list[str]) -> Frame:
+        return Frame._from_wrapped(self._df.sort(keys))
+
+    def slice_time(
+        self,
+        col: str,
+        before: Any = None,
+        after: Any = None,
+    ) -> Frame:
+        expr = nw.col(col).is_not_null()
+        if before is not None:
+            expr = expr & (nw.col(col) <= before)
+        if after is not None:
+            expr = expr & (nw.col(col) > after)
+        return Frame._from_wrapped(self._df.filter(expr))
+
+    def per_entity_cutoff(self, entity: str | None, time: str, q: float) -> Mapping[Any, Any]:
+        if time not in self.columns():
+            raise FrameError(f"time column not found: {time}")
+        if entity is not None and entity not in self.columns():
+            raise FrameError(f"entity column not found: {entity}")
+        times = self.column(time)
+        entities = self.column(entity) if entity is not None else [None] * len(times)
+        groups: dict[Any, tuple[Any, list[Any]]] = {}
+        for entity_value, time_value in zip(entities, times, strict=True):
+            if is_missing(time_value):
+                continue
+            key = freeze(entity_value)
+            if key not in groups:
+                groups[key] = (entity_value, [])
+            groups[key][1].append(time_value)
+        result: dict[Any, Any] = {}
+        for entity_value, group_times in groups.values():
+            group_times.sort()
+            result[entity_value] = group_times[quantile_index(len(group_times), q)]
+        return result
+
+    # -- alteration ----------------------------------------------------
+    # The playbook's signature omits the time column, but per-entity cutoffs are
+    # meaningless without it. ``time`` and ``entity`` are additive parameters
+    # (ADR-010). Callers always know both.
+    def alter_after(
+        self,
+        time: str,
+        cutoffs: Mapping[Any, Any],
+        columns: Sequence[str],
+        mode: AlterMode,
+        seed: int,
+        entity: str | None = None,
+    ) -> Frame:
+        if time not in self.columns():
+            raise FrameError(f"time column not found: {time}")
+        if mode not in {"noise", "flip", "missing"}:
+            raise FrameError(f"unknown alteration mode: {mode}")
+        lookup = _cutoff_lookup(cutoffs)
+        fallback = lookup.get(freeze(None))
+        times = self.column(time)
+        entities = self.column(entity) if entity is not None else [None] * len(times)
+        mask = np.zeros(len(times), dtype=bool)
+        for index, (entity_value, time_value) in enumerate(zip(entities, times, strict=True)):
+            if is_missing(time_value):
+                continue
+            cutoff = lookup.get(freeze(entity_value), fallback)
+            if cutoff is None:
+                continue
+            try:
+                mask[index] = bool(time_value > cutoff)
+            except TypeError as exc:
+                raise FrameError(f"time values are not orderable: {exc}") from exc
+        if not mask.any():
+            return Frame._from_wrapped(self._df)
+        altered: dict[str, list[Any]] = {}
+        for column in columns:
+            if column not in self.columns():
+                continue
+            values = self.column(column)
+            kind = self.schema().get(column, "other")
+            observed = unique_in_order(
+                [value for value in values if not is_missing(value)]
+            )
+            scale = 1.0
+            if kind == "numeric":
+                numeric = [float(value) for value in values if not is_missing(value)]
+                if numeric:
+                    scale = float(np.std(numeric)) or 1.0
+            offset = zlib.crc32(column.encode("utf-8"))
+            rng = np.random.default_rng(seed + offset)
+            new_values = list(values)
+            for index in np.nonzero(mask)[0]:
+                new_values[int(index)] = _alter_one(
+                    values[int(index)], kind, mode, rng, observed, scale
+                )
+            altered[column] = new_values
+        return self._rebuild(altered)
+
+    def _rebuild(self, columns: Mapping[str, list[Any]]) -> Frame:
+        backend = self.backend()
+        if backend == "pandas":
+            import pandas as pd
+
+            frame = self._native.copy()
+            for name, values in columns.items():
+                original_dtype = frame[name].dtype
+                series = pd.Series(values, index=frame.index)
+                try:
+                    series = series.astype(original_dtype)
+                except (TypeError, ValueError):
+                    if str(original_dtype) == "category":
+                        series = pd.Series(
+                            pd.Categorical(values, categories=frame[name].cat.categories),
+                            index=frame.index,
+                        )
+                frame[name] = series
+            return Frame._from_wrapped(nw.from_native(frame))
+        import polars as pl
+
+        frame = self._native.clone()
+        for name, values in columns.items():
+            original_dtype = frame.schema[name]
+            series = pl.Series(name, values)
+            try:
+                series = series.cast(original_dtype)
+            except (TypeError, ValueError, pl.exceptions.SchemaError):
+                pass
+            frame = frame.with_columns(series)
+        return Frame._from_wrapped(nw.from_native(frame))
+
+    # -- comparison ----------------------------------------------------
+    def key_align(self, other: Frame, keys: list[str]) -> tuple[Frame, Frame]:
+        if self.height() != other.height():
+            raise AlignmentError(
+                f"row counts differ: {self.height()} != {other.height()}"
+            )
+        left_keys = [tuple(freeze(self.column(key)[i]) for key in keys) for i in range(self.height())]
+        right_keys = [
+            tuple(freeze(other.column(key)[i]) for key in keys) for i in range(other.height())
+        ]
+        if len(set(left_keys)) != len(left_keys):
+            raise AlignmentError("duplicate keys in the original frame")
+        if len(set(right_keys)) != len(right_keys):
+            raise AlignmentError("duplicate keys in the comparison frame")
+        positions = {key: index for index, key in enumerate(right_keys)}
+        if set(left_keys) != set(right_keys):
+            missing = len(set(left_keys) - set(right_keys))
+            extra = len(set(right_keys) - set(left_keys))
+            raise AlignmentError(f"key sets differ (missing={missing}, extra={extra})")
+        order = [positions[key] for key in left_keys]
+        return self, other.take(order)
+
+    def equal_rows(
+        self,
+        other: Frame,
+        cols: Sequence[str] | None,
+        rtol: float,
+        atol: float,
+    ) -> RowDiff:
+        if self.height() != other.height():
+            return RowDiff(
+                equal=False,
+                first_index=min(self.height(), other.height()),
+                n_diff=abs(self.height() - other.height()),
+            )
+        selected = list(cols) if cols is not None else [
+            column for column in self.columns() if column in other.columns()
+        ]
+        if not selected:
+            return RowDiff.same()
+        left_columns = {name: self.column(name) for name in selected}
+        right_columns = {name: other.column(name) for name in selected}
+        first_index: int | None = None
+        first_column: str | None = None
+        n_diff = 0
+        for index in range(self.height()):
+            row_differs = False
+            for name in selected:
+                if not values_equal(
+                    left_columns[name][index],
+                    right_columns[name][index],
+                    rtol=rtol,
+                    atol=atol,
+                ):
+                    row_differs = True
+                    if first_index is None:
+                        first_index = index
+                        first_column = name
+            if row_differs:
+                n_diff += 1
+        if first_index is None:
+            return RowDiff.same()
+        return RowDiff(
+            equal=False,
+            first_index=first_index,
+            first_column=first_column,
+            n_diff=n_diff,
+        )
+
+    def row_hashes(self, cols: Sequence[str]) -> list[int]:
+        columns = [self.column(name) for name in cols]
+        return [
+            hash_values([column[index] for column in columns])
+            for index in range(self.height())
+        ]

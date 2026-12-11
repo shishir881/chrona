@@ -1,0 +1,149 @@
+# Decisions log
+
+Long-term memory between sessions. Every non-obvious choice gets an entry:
+context, decision, consequences.
+
+---
+
+## ADR-001 — Additive `Reason` codes (Stage 0)
+
+**Context.** The playbook's `Reason` enum has no code for a missing split, a
+missing `transform_fn`, a missing pipeline, or an invalid argument. Without
+them, the contract gate and detectors would have to mislabel these cases (for
+example as `no_time_column`) or return `CLEAR`, both of which break the
+"never wrong silently" promise.
+
+**Decision.** Add `SPLIT_NOT_GIVEN`, `NO_TRANSFORM_FN`, `NO_PIPELINE`,
+`TARGET_MISSING`, `TIME_NOT_ORDERABLE`, `HORIZON_INVALID`, `SPLIT_INVALID`,
+`INVALID_ROW_SEMANTICS`, `EMPTY_FRAME`, `MISSING_CONTEXT`, `INTERNAL_ERROR`, and
+`NOT_APPLICABLE` to `Reason`. Add `Finding.message` for human-readable detail.
+This is additive; no field is renamed or removed.
+
+**Consequences.** Detectors can return precise reasons. `docs/contracts.md` and
+the JSON schema must include the new codes. v0.2 may promote some of these to
+first-class verdicts, but v0.1 keeps four verdicts.
+
+---
+
+## ADR-002 — `transform_fn` must preserve row count and order (Stage 0)
+
+**Context.** The playbook says outputs are aligned by key `(entity, time)`, but
+does not say what `transform_fn` returns. If it returns a NumPy array, it has no
+keys to align on.
+
+**Decision.** `transform_fn` receives the user's native frame and must return an
+object with the same number of rows in the same order (a DataFrame, LazyFrame,
+or array). Rows are aligned positionally; keys are taken from the input frame.
+If the row count differs, the result is `UNDETERMINED(rows_not_alignable)`.
+Detectors may additionally verify that key columns are unchanged.
+
+**Consequences.** Clear, testable contract. A function that drops rows is not
+supported in v0.1; that is a documented limit, not a silent guess.
+
+---
+
+## ADR-003 — Depth search is budget-aware (Stage 0)
+
+**Context.** Exact look-ahead depth requires binary search over shifts, each
+shift being another isolated run of user code. On 20k × 50 with a slow transform
+this can exceed the 30 s budget.
+
+**Decision.** Measure depth only after a leak is confirmed. Cap the number of
+probes by `time_budget_s`. If the cap is hit, report `depth_lower_bound` and set
+`sampled=true` in the evidence. Do not claim an exact `k`.
+
+**Consequences.** LK202 consumes a lower bound; its finding states that the
+required gap is a lower bound. The report never presents a sampled result as
+exhaustive.
+
+---
+
+## ADR-004 — LK202 when LK101 did not run (Stage 0)
+
+**Context.** The playbook says LK202 uses depth 0 when LK101 did not run, with
+the report stating so. Taken literally this can return `CLEAR` on a split that
+is too small for a look-ahead that was never measured.
+
+**Decision.** Use `horizon + 0` as the playbook requires, but always record
+`depth_measured=false` in `scope`. In `strict` mode, the CLI maps a
+`depth_measured=false` scope to exit code 2. v0.2 may return `UNDETERMINED`
+here.
+
+**Consequences.** Honest scope metadata, no false `LEAK`, and a way for CI to
+demand the stronger check.
+
+---
+
+## ADR-005 — Stable row hashing (Stage 0)
+
+**Context.** `hash()` is salted per process; pandas and polars hash rows
+differently. LK204 needs hashes that are equal across backends and processes.
+
+**Decision.** Encode each value canonically by dtype (null sentinel, fixed-width
+integers, IEEE-754 doubles, UTC nanoseconds for datetimes, UTF-8 for strings and
+categorical labels) and hash the row with `blake2b(digest_size=8)`. Column order
+is fixed by the caller.
+
+**Consequences.** Deterministic, backend-independent hashes. Slightly slower
+than native hashing, acceptable for the 20k × 50 budget. Unsupported dtypes
+raise `UNHASHABLE_COLUMN` at the detector boundary.
+
+---
+
+## ADR-006 — `joblib` is fault isolation, not a security sandbox (Stage 0)
+
+**Context.** The playbook requires user code to run in an isolated worker.
+`joblib`/`loky` protects against crashes and hangs, but user code still runs
+with the user's privileges and can touch the filesystem or network.
+
+**Decision.** Document the boundary in `SECURITY.md` and the API docstring.
+Apply a time budget and (where the platform allows) CPU/memory limits. Do not
+market Chrona as a sandbox. v0.2 may add an opt-in subprocess/container mode.
+
+**Consequences.** Users are not misled. The isolation guarantee is scoped to
+availability, not containment.
+
+---
+
+## ADR-007 — Missing optional context is `UNDETERMINED`, not `CLEAR` (Stage 0)
+
+**Context.** A detector whose input is absent could be skipped. The playbook
+says missing `requires` fields become `UNDETERMINED`.
+
+**Decision.** The engine checks each detector's `requires` set. If a required
+field is absent, the detector returns `UNDETERMINED(MISSING_CONTEXT)` naming the
+fields. A detector that is genuinely inapplicable by declaration (for example
+LK203 under `goal="future_time"`) runs, reports the overlap informationally,
+and returns `CLEAR`.
+
+**Consequences.** No silent skips. The applicability matrix in `docs/plan.md`
+is the source of truth for which case is which.
+
+---
+
+## ADR-008 — Canonical JSON float policy (Stage 0)
+
+**Context.** Byte-identical reports require a single float representation.
+
+**Decision.** Floats use Python's shortest round-trip `repr`. `-0.0` becomes
+`0.0`. `NaN` and infinity are rejected by the serializer and must be encoded as
+explicit strings (for example `"nan"`) in evidence. Findings are sorted by
+`(verdict_rank, code, title)`.
+
+**Consequences.** Cross-platform determinism. Evidence authors must handle
+non-finite values deliberately.
+
+---
+
+## ADR-009 — Scaffold without git (project bootstrap)
+
+**Context.** The playbook's workflow relies on one branch per stage and one
+detector per commit. The project owner asked for a scaffold without `git`.
+
+**Decision.** Build the working tree without `git init`. Snapshot each stage
+under `docs/snapshots/` until a repository exists. `git init` (local only) is
+recommended before Stage 1 and is required before CI can run.
+
+**Consequences.** Commit-level review is unavailable during Stage 0. The gate
+is still reproducible via `make gate`; snapshot diffs substitute for commit
+diffs.

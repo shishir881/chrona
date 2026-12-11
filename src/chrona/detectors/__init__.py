@@ -1,0 +1,8 @@
+"""Detector package. Importing this package registers every detector module."""
+
+from __future__ import annotations
+
+from chrona.detectors import lk000_fake as _lk000_fake  # noqa: F401
+from chrona.detectors.registry import all_detectors, get_detector, register
+
+__all__ = ["all_detectors", "get_detector", "register"]
