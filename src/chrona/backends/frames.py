@@ -7,9 +7,10 @@ else in Chrona talks to :class:`Frame`.
 
 from __future__ import annotations
 
+import contextlib
 import zlib
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime, timedelta
+from datetime import timedelta
 from typing import Any, Final, Literal
 
 import narwhals as nw
@@ -175,7 +176,7 @@ class Frame:
         before: Any = None,
         after: Any = None,
     ) -> Frame:
-        expr = nw.col(col).is_not_null()
+        expr = ~nw.col(col).is_null()
         if before is not None:
             expr = expr & (nw.col(col) <= before)
         if after is not None:
@@ -243,9 +244,7 @@ class Frame:
                 continue
             values = self.column(column)
             kind = self.schema().get(column, "other")
-            observed = unique_in_order(
-                [value for value in values if not is_missing(value)]
-            )
+            observed = unique_in_order([value for value in values if not is_missing(value)])
             scale = 1.0
             if kind == "numeric":
                 numeric = [float(value) for value in values if not is_missing(value)]
@@ -254,9 +253,9 @@ class Frame:
             offset = zlib.crc32(column.encode("utf-8"))
             rng = np.random.default_rng(seed + offset)
             new_values = list(values)
-            for index in np.nonzero(mask)[0]:
-                new_values[int(index)] = _alter_one(
-                    values[int(index)], kind, mode, rng, observed, scale
+            for row_index in np.nonzero(mask)[0]:
+                new_values[int(row_index)] = _alter_one(
+                    values[int(row_index)], kind, mode, rng, observed, scale
                 )
             altered[column] = new_values
         return self._rebuild(altered)
@@ -269,37 +268,35 @@ class Frame:
             frame = self._native.copy()
             for name, values in columns.items():
                 original_dtype = frame[name].dtype
-                series = pd.Series(values, index=frame.index)
+                pandas_series = pd.Series(values, index=frame.index)
                 try:
-                    series = series.astype(original_dtype)
+                    pandas_series = pandas_series.astype(original_dtype)
                 except (TypeError, ValueError):
                     if str(original_dtype) == "category":
-                        series = pd.Series(
+                        pandas_series = pd.Series(
                             pd.Categorical(values, categories=frame[name].cat.categories),
                             index=frame.index,
                         )
-                frame[name] = series
+                frame[name] = pandas_series
             return Frame._from_wrapped(nw.from_native(frame))
         import polars as pl
 
         frame = self._native.clone()
         for name, values in columns.items():
             original_dtype = frame.schema[name]
-            series = pl.Series(name, values)
-            try:
-                series = series.cast(original_dtype)
-            except (TypeError, ValueError, pl.exceptions.SchemaError):
-                pass
-            frame = frame.with_columns(series)
+            polars_series = pl.Series(name, values, strict=False)
+            with contextlib.suppress(TypeError, ValueError, pl.exceptions.SchemaError):
+                polars_series = polars_series.cast(original_dtype)
+            frame = frame.with_columns(polars_series)
         return Frame._from_wrapped(nw.from_native(frame))
 
     # -- comparison ----------------------------------------------------
     def key_align(self, other: Frame, keys: list[str]) -> tuple[Frame, Frame]:
         if self.height() != other.height():
-            raise AlignmentError(
-                f"row counts differ: {self.height()} != {other.height()}"
-            )
-        left_keys = [tuple(freeze(self.column(key)[i]) for key in keys) for i in range(self.height())]
+            raise AlignmentError(f"row counts differ: {self.height()} != {other.height()}")
+        left_keys = [
+            tuple(freeze(self.column(key)[i]) for key in keys) for i in range(self.height())
+        ]
         right_keys = [
             tuple(freeze(other.column(key)[i]) for key in keys) for i in range(other.height())
         ]
@@ -328,9 +325,11 @@ class Frame:
                 first_index=min(self.height(), other.height()),
                 n_diff=abs(self.height() - other.height()),
             )
-        selected = list(cols) if cols is not None else [
-            column for column in self.columns() if column in other.columns()
-        ]
+        selected = (
+            list(cols)
+            if cols is not None
+            else [column for column in self.columns() if column in other.columns()]
+        )
         if not selected:
             return RowDiff.same()
         left_columns = {name: self.column(name) for name in selected}
@@ -365,6 +364,5 @@ class Frame:
     def row_hashes(self, cols: Sequence[str]) -> list[int]:
         columns = [self.column(name) for name in cols]
         return [
-            hash_values([column[index] for column in columns])
-            for index in range(self.height())
+            hash_values([column[index] for column in columns]) for index in range(self.height())
         ]

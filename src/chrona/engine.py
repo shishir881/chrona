@@ -6,13 +6,15 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import timedelta
 from typing import Any, Final, Literal, cast
 
+from pydantic import JsonValue
+
 from chrona.backends._common import UnsupportedBackendError
 from chrona.backends.arrays import ArrayFrame
 from chrona.backends.frames import Frame
 from chrona.context import AuditContext, EvidenceStore, FrameLike, SplitIndices
 from chrona.detectors.registry import all_detectors
 from chrona.duration import parse_duration
-from chrona.report import AuditReport, Finding, JsonValue, Reason, Verdict
+from chrona.report import AuditReport, Finding, Reason, Verdict
 
 CONTRACT_CODE: Final = "LK999"
 TimeKind: Final = {"numeric", "datetime", "date", "duration"}
@@ -185,9 +187,7 @@ def _validate(
             )
         )
     if goal not in _GOALS:
-        findings.append(
-            _contract_finding(Reason.GOAL_NOT_GIVEN, f"Unknown goal {goal!r}")
-        )
+        findings.append(_contract_finding(Reason.GOAL_NOT_GIVEN, f"Unknown goal {goal!r}"))
     if row_semantics not in _ROW_SEMANTICS:
         findings.append(
             _contract_finding(
@@ -367,7 +367,7 @@ def run_audit(
         try:
             detector = cls()
             finding = cast(Finding, detector.run(ctx))
-        except Exception as exc:  # noqa: BLE001 - detectors must never crash the audit
+        except Exception as exc:
             results.append(
                 Finding(
                     code=cls.code,

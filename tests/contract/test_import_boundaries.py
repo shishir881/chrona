@@ -20,7 +20,10 @@ def test_only_backends_import_frameworks() -> None:
                 for alias in node.names:
                     if alias.name.split(".")[0] in FORBIDDEN:
                         violations.append(f"{path}: import {alias.name}")
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                if node.module.split(".")[0] in FORBIDDEN:
-                    violations.append(f"{path}: from {node.module}")
+            elif (
+                isinstance(node, ast.ImportFrom)
+                and node.module
+                and node.module.split(".")[0] in FORBIDDEN
+            ):
+                violations.append(f"{path}: from {node.module}")
     assert violations == []

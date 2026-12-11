@@ -56,7 +56,7 @@ def run_once(fn: Any, payload: Any, *, timeout_s: float) -> RunResult:
         values = Parallel(n_jobs=2, backend="loky", timeout=timeout_s)(
             [delayed(_invoke)(fn, copy.deepcopy(payload))]
         )
-    except Exception as exc:  # noqa: BLE001 - user code may raise anything
+    except Exception as exc:
         duration = time.perf_counter() - started
         if _is_timeout(exc):
             return RunResult("timeout", message=f"exceeded {timeout_s:.3f}s", duration_s=duration)

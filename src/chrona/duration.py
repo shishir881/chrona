@@ -25,7 +25,7 @@ def parse_duration(value: str | timedelta | int | float) -> timedelta:
 
     if isinstance(value, timedelta):
         return value
-    if isinstance(value, (int, float)):
+    if isinstance(value, int | float):
         if value < 0:
             raise ValueError("duration must be non-negative")
         return timedelta(seconds=float(value))

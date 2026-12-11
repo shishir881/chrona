@@ -8,7 +8,6 @@ behind the same surface.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 import numpy as np
@@ -56,7 +55,7 @@ def _rotate(value: Any, observed: Sequence[Any]) -> Any:
 class ArrayFrame:
     """A 2-D array with named columns, time/entity columns optional."""
 
-    __slots__ = ("_values", "_columns", "_index")
+    __slots__ = ("_columns", "_index", "_values")
 
     def __init__(self, values: Any, columns: Sequence[str] | None = None) -> None:
         array = np.asarray(values)
@@ -64,8 +63,10 @@ class ArrayFrame:
             array = array.reshape(-1, 1)
         if array.ndim != 2:
             raise FrameError("array input must be 1-D or 2-D")
-        names = tuple(columns) if columns is not None else tuple(
-            f"c{index}" for index in range(array.shape[1])
+        names = (
+            tuple(columns)
+            if columns is not None
+            else tuple(f"c{index}" for index in range(array.shape[1]))
         )
         if len(names) != array.shape[1]:
             raise FrameError("column count does not match array width")
@@ -101,7 +102,10 @@ class ArrayFrame:
         return list(self._values[:, self._position(name)].tolist())
 
     def schema(self) -> dict[str, str]:
-        return {name: _kind_of_array(self._values[:, position].dtype) for name, position in self._index.items()}
+        return {
+            name: _kind_of_array(self._values[:, position].dtype)
+            for name, position in self._index.items()
+        }
 
     def to_native(self) -> Any:
         return self._values
@@ -165,6 +169,8 @@ class ArrayFrame:
         seed: int,
         entity: str | None = None,
     ) -> ArrayFrame:
+        if mode not in {"noise", "flip", "missing"}:
+            raise FrameError(f"unknown alteration mode: {mode}")
         lookup = {freeze(key): value for key, value in cutoffs.items()}
         fallback = lookup.get(freeze(None))
         times = self.column(time)
@@ -182,11 +188,13 @@ class ArrayFrame:
                 value = altered[row, position]
                 if is_missing(value):
                     continue
-                kind = _kind_of_array(altered[:, position].dtype)
+                kind = _kind_of_array(self._values[:, position].dtype)
                 if mode == "missing":
                     altered[row, position] = None
                 elif mode == "flip":
-                    altered[row, position] = -value if kind == "numeric" else not value if kind == "bool" else value
+                    altered[row, position] = (
+                        -value if kind == "numeric" else not value if kind == "bool" else value
+                    )
                 elif kind == "numeric":
                     altered[row, position] = value + float(rng.normal())
                 elif kind == "bool":
@@ -203,8 +211,12 @@ class ArrayFrame:
     def key_align(self, other: ArrayFrame, keys: list[str]) -> tuple[ArrayFrame, ArrayFrame]:
         if self.height() != other.height():
             raise AlignmentError(f"row counts differ: {self.height()} != {other.height()}")
-        left = [tuple(freeze(self.column(key)[row]) for key in keys) for row in range(self.height())]
-        right = [tuple(freeze(other.column(key)[row]) for key in keys) for row in range(other.height())]
+        left = [
+            tuple(freeze(self.column(key)[row]) for key in keys) for row in range(self.height())
+        ]
+        right = [
+            tuple(freeze(other.column(key)[row]) for key in keys) for row in range(other.height())
+        ]
         if len(set(left)) != len(left) or len(set(right)) != len(right):
             raise AlignmentError("duplicate keys are not alignable")
         positions = {key: index for index, key in enumerate(right)}
@@ -220,8 +232,14 @@ class ArrayFrame:
         atol: float,
     ) -> RowDiff:
         if self.height() != other.height():
-            return RowDiff(False, min(self.height(), other.height()), None, abs(self.height() - other.height()))
-        selected = list(cols) if cols is not None else [name for name in self.columns() if name in other.columns()]
+            return RowDiff(
+                False, min(self.height(), other.height()), None, abs(self.height() - other.height())
+            )
+        selected = (
+            list(cols)
+            if cols is not None
+            else [name for name in self.columns() if name in other.columns()]
+        )
         left = {name: self.column(name) for name in selected}
         right = {name: other.column(name) for name in selected}
         first_index: int | None = None

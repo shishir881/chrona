@@ -149,3 +149,34 @@ def test_chrona_version_is_embedded() -> None:
     report = AuditReport.build([])
     assert report.chrona_version == __version__
     assert report.schema_version == "1"
+
+
+def test_text_renderer_includes_message_and_fix() -> None:
+    report = AuditReport.build(
+        [
+            Finding(
+                code="LK101",
+                verdict=Verdict.LEAK,
+                title="leak",
+                evidence=Evidence(kind="perturbation", details={"k": 1}, seed=0),
+                fix="shift the feature",
+                message="detail",
+                columns=("x",),
+            )
+        ]
+    )
+    text = report.to_text()
+    assert "fix: shift the feature" in text
+    assert "detail: detail" in text
+    assert "columns: x" in text
+
+
+def test_canonical_serialises_enums() -> None:
+    report = AuditReport.build([], {"verdict": Verdict.CLEAR})
+    assert '"verdict":"CLEAR"' in report.to_json()
+
+
+def test_canonical_rejects_unknown_types() -> None:
+    report = AuditReport.build([], {"bad": object()})
+    with pytest.raises(TypeError):
+        report.to_json()

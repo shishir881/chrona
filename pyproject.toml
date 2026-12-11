@@ -81,6 +81,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["PLR2004", "S101"]
 "benchmarks/**/*.py" = ["PLR2004"]
+"src/chrona/cli.py" = ["B008"]
 
 [tool.ruff.format]
 quote-style = "double"

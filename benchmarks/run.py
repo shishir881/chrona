@@ -12,7 +12,6 @@ import time
 import tomllib
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
 
 from benchmarks.base import Case
 from benchmarks.recipes import ALL_CASES
@@ -52,7 +51,7 @@ def _run_case(case: Case, backend: str, seed: int) -> Observation:
         determinism = first.to_json() == second.to_json()
         verdict = first.overall.value
         error = None
-    except Exception as exc:  # noqa: BLE001 - a crash is a harness-visible failure
+    except Exception as exc:
         first = None
         determinism = False
         verdict = Verdict.UNDETERMINED.value
@@ -76,9 +75,7 @@ def _metrics(observations: list[Observation]) -> dict[str, float]:
     controls = [obs for obs in observations if obs.kind == "control"]
     false_alarms = sum(1 for obs in controls if obs.verdict == Verdict.LEAK.value)
     recall = (
-        sum(1 for obs in leaks if obs.verdict == Verdict.LEAK.value) / len(leaks)
-        if leaks
-        else 1.0
+        sum(1 for obs in leaks if obs.verdict == Verdict.LEAK.value) / len(leaks) if leaks else 1.0
     )
     undetermined = sum(
         1 for obs in observations if obs.verdict == Verdict.UNDETERMINED.value
@@ -90,8 +87,7 @@ def _metrics(observations: list[Observation]) -> dict[str, float]:
         by_case.setdefault(obs.case_id, {})[obs.backend] = obs.verdict
     comparable = [verdicts for verdicts in by_case.values() if len(verdicts) > 1]
     parity = (
-        sum(1 for verdicts in comparable if len(set(verdicts.values())) == 1)
-        / len(comparable)
+        sum(1 for verdicts in comparable if len(set(verdicts.values())) == 1) / len(comparable)
         if comparable
         else 1.0
     )
@@ -169,18 +165,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--report", type=Path, default=None, help="write markdown here")
     args = parser.parse_args(argv)
 
-    cases = [
-        case
-        for case in ALL_CASES
-        if args.filter is None or args.filter in case.id
-    ]
+    cases = [case for case in ALL_CASES if args.filter is None or args.filter in case.id]
     if not cases:
         print("no benchmark cases matched", file=sys.stderr)
         return 2
     backends = (args.backend,) if args.backend else ("pandas", "polars")
-    observations = [
-        _run_case(case, backend, args.seed) for case in cases for backend in backends
-    ]
+    observations = [_run_case(case, backend, args.seed) for case in cases for backend in backends]
     metrics = _metrics(observations)
     try:
         thresholds = _load_thresholds()
@@ -189,13 +179,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     failures = _check(metrics, thresholds)
 
-    print(
-        f"{'case':32} {'backend':7} {'expected':12} {'verdict':14} {'sec':>7} {'det':>5}"
-    )
+    print(f"{'case':32} {'backend':7} {'expected':12} {'verdict':14} {'sec':>7} {'det':>5}")
     for obs in observations:
         print(
             f"{obs.case_id:32} {obs.backend:7} {obs.expected:12} "
-            f"{obs.verdict:14} {obs.seconds:7.3f} {str(obs.deterministic):>5}"
+            f"{obs.verdict:14} {obs.seconds:7.3f} {obs.deterministic!s:>5}"
         )
     print()
     print(

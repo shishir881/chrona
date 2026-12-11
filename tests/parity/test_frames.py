@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import narwhals as nw
 import pytest
-
-from chrona.backends._common import AlignmentError
-from chrona.backends.frames import Frame
 from tests.conftest import START, pandas_frame, polars_frame
+
+from chrona.backends._common import AlignmentError, UnsupportedBackendError
+from chrona.backends.frames import Frame, _kind_of_dtype
 
 
 @pytest.fixture()
@@ -65,9 +66,9 @@ def test_per_entity_cutoff_without_entity(frames: tuple[Frame, Frame]) -> None:
 def test_take_matches(frames: tuple[Frame, Frame]) -> None:
     pandas, polars = frames
     positions = [0, 4, 7]
-    assert pandas.take(positions).row_hashes(pandas.columns()) == polars.take(
-        positions
-    ).row_hashes(polars.columns())
+    assert pandas.take(positions).row_hashes(pandas.columns()) == polars.take(positions).row_hashes(
+        polars.columns()
+    )
 
 
 def test_key_align_matches(frames: tuple[Frame, Frame]) -> None:
@@ -94,8 +95,12 @@ def test_equal_rows_same(frames: tuple[Frame, Frame]) -> None:
 def test_equal_rows_detects_change(frames: tuple[Frame, Frame]) -> None:
     pandas, polars = frames
     changed = polars.alter_after(
-        "t", {"A": START + timedelta(hours=1), "B": START + timedelta(hours=1)},
-        ["y"], "flip", 0, entity="entity",
+        "t",
+        {"A": START + timedelta(hours=1), "B": START + timedelta(hours=1)},
+        ["y"],
+        "flip",
+        0,
+        entity="entity",
     )
     diff = pandas.equal_rows(changed, pandas.columns(), rtol=1e-9, atol=1e-12)
     assert not diff.equal
@@ -140,3 +145,106 @@ def test_missing_column_raises(frames: tuple[Frame, Frame]) -> None:
     pandas, _ = frames
     with pytest.raises(Exception, match="column not found"):
         pandas.column("nope")
+
+
+def test_unsupported_backend_rejected() -> None:
+    with pytest.raises(UnsupportedBackendError):
+        Frame([1, 2, 3])
+
+
+def test_row_hashes_include_categorical_and_datetime(frames: tuple[Frame, Frame]) -> None:
+    pandas, polars = frames
+    assert pandas.row_hashes(["cat", "t"]) == polars.row_hashes(["cat", "t"])
+
+
+def test_to_native_roundtrip(frames: tuple[Frame, Frame]) -> None:
+    pandas, polars = frames
+    assert pandas.to_native() is not None
+    assert polars.to_native() is not None
+    assert Frame.from_native(pandas.to_native()).backend() == "pandas"
+    assert Frame.from_native(polars.to_native()).backend() == "polars"
+
+
+def test_schema_kind_mapping() -> None:
+    assert _kind_of_dtype(nw.Boolean) == "bool"
+    assert _kind_of_dtype(nw.String) == "string"
+    assert _kind_of_dtype(nw.Categorical) == "categorical"
+    assert _kind_of_dtype(nw.Date) == "date"
+    assert _kind_of_dtype(nw.Int64) == "numeric"
+    assert _kind_of_dtype(nw.Float64) == "numeric"
+    assert _kind_of_dtype(nw.Duration) == "duration"
+
+
+def test_slice_time_after(frames: tuple[Frame, Frame]) -> None:
+    pandas, polars = frames
+    cutoff = START + timedelta(hours=5)
+    left = pandas.slice_time("t", after=cutoff)
+    right = polars.slice_time("t", after=cutoff)
+    assert left.row_hashes(left.columns()) == right.row_hashes(right.columns())
+
+
+def test_per_entity_cutoff_errors(frames: tuple[Frame, Frame]) -> None:
+    pandas, _ = frames
+    with pytest.raises(Exception, match="time column not found"):
+        pandas.per_entity_cutoff("entity", "nope", 0.5)
+    with pytest.raises(Exception, match="entity column not found"):
+        pandas.per_entity_cutoff("nope", "t", 0.5)
+
+
+def test_alter_after_invalid_mode(frames: tuple[Frame, Frame]) -> None:
+    pandas, _ = frames
+    with pytest.raises(Exception, match="unknown alteration mode"):
+        pandas.alter_after("t", {}, ["y"], "explode", 0)  # type: ignore[arg-type]
+
+
+def test_alter_after_no_matching_rows(frames: tuple[Frame, Frame]) -> None:
+    pandas, _ = frames
+    future = pandas.column("t")[-1] + timedelta(days=1)
+    altered = pandas.alter_after("t", {None: future}, ["y"], "flip", 0)
+    assert altered.row_hashes(altered.columns()) == pandas.row_hashes(pandas.columns())
+
+
+def test_alter_after_global_cutoff(frames: tuple[Frame, Frame]) -> None:
+    pandas, polars = frames
+    cutoff = pandas.per_entity_cutoff(None, "t", 0.5)
+    left = pandas.alter_after("t", cutoff, ["y"], "flip", 1)
+    right = polars.alter_after("t", cutoff, ["y"], "flip", 1)
+    assert left.row_hashes(["y"]) == right.row_hashes(["y"])
+    assert left.row_hashes(["y"]) != pandas.row_hashes(["y"])
+
+
+def test_alter_after_ignores_unknown_columns(frames: tuple[Frame, Frame]) -> None:
+    pandas, _ = frames
+    cutoff = pandas.per_entity_cutoff(None, "t", 0.2)
+    altered = pandas.alter_after("t", cutoff, ["nope"], "flip", 0)
+    assert altered.row_hashes(altered.columns()) == pandas.row_hashes(pandas.columns())
+
+
+def test_key_align_height_mismatch(frames: tuple[Frame, Frame]) -> None:
+    pandas, _ = frames
+    with pytest.raises(AlignmentError, match="row counts"):
+        pandas.key_align(pandas.take([0, 1]), ["t"])
+
+
+def test_equal_rows_height_mismatch(frames: tuple[Frame, Frame]) -> None:
+    pandas, _ = frames
+    diff = pandas.equal_rows(pandas.take([0, 1]), None, rtol=0, atol=0)
+    assert not diff.equal
+    assert diff.first_index == 2
+
+
+def test_equal_rows_empty_column_selection(frames: tuple[Frame, Frame]) -> None:
+    pandas, polars = frames
+    assert pandas.equal_rows(polars, [], rtol=0, atol=0).equal
+
+
+def test_take_out_of_range(frames: tuple[Frame, Frame]) -> None:
+    pandas, _ = frames
+    with pytest.raises(Exception, match="out of range"):
+        pandas.take([99])
+
+
+def test_is_empty(frames: tuple[Frame, Frame]) -> None:
+    pandas, _ = frames
+    assert not pandas.is_empty()
+    assert pandas.take([]).is_empty()

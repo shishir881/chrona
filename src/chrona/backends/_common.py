@@ -13,7 +13,7 @@ import math
 import struct
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
 _NULL: Final = b"\x00"
@@ -29,7 +29,7 @@ _TIMEDELTA: Final = b"\x08"
 _BYTES: Final = b"\x09"
 _OTHER: Final = b"\x0a"
 
-_EPOCH: Final = datetime(1970, 1, 1, tzinfo=timezone.utc)
+_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
 
 
 class FrameError(Exception):
@@ -97,7 +97,7 @@ def freeze(value: Any) -> Any:
         return ("__chrona_missing__",)
     if isinstance(value, float):
         return 0.0 if value == 0.0 else value
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, list | tuple):
         return tuple(freeze(item) for item in value)
     if isinstance(value, dict):
         return tuple(sorted((str(k), freeze(v)) for k, v in value.items()))
@@ -147,10 +147,11 @@ def values_equal(left: Any, right: Any, *, rtol: float, atol: float) -> bool:
 
 
 def _utc_nanoseconds(value: datetime) -> int:
-    if value.tzinfo is None:
-        delta = value - datetime(1970, 1, 1)
-    else:
-        delta = value.astimezone(timezone.utc) - _EPOCH
+    delta = (
+        value - datetime(1970, 1, 1)
+        if value.tzinfo is None
+        else value.astimezone(UTC) - _EPOCH
+    )
     return (delta.days * 86_400 + delta.seconds) * 1_000_000_000 + delta.microseconds * 1_000
 
 
@@ -179,9 +180,11 @@ def encode_value(value: Any) -> bytes:
     if isinstance(value, date):
         return _DATE + struct.pack("<q", (value - date(1970, 1, 1)).days)
     if isinstance(value, timedelta):
-        total_ns = (value.days * 86_400 + value.seconds) * 1_000_000_000 + value.microseconds * 1_000
+        total_ns = (
+            value.days * 86_400 + value.seconds
+        ) * 1_000_000_000 + value.microseconds * 1_000
         return _TIMEDELTA + struct.pack("<q", total_ns)
-    if isinstance(value, (bytes, bytearray, memoryview)):
+    if isinstance(value, bytes | bytearray | memoryview):
         return _BYTES + bytes(value)
     try:
         encoded = repr(value).encode("utf-8")
@@ -248,12 +251,16 @@ def canonical_fingerprint(value: Any) -> str:
             return digest.hexdigest()
         except Exception:  # pragma: no cover - exotic frame-like object
             pass
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, list | tuple):
         return "[" + ",".join(canonical_fingerprint(item) for item in value) + "]"
     if isinstance(value, dict):
-        return "{" + ",".join(
-            f"{key}:{canonical_fingerprint(item)}" for key, item in sorted(value.items())
-        ) + "}"
+        return (
+            "{"
+            + ",".join(
+                f"{key}:{canonical_fingerprint(item)}" for key, item in sorted(value.items())
+            )
+            + "}"
+        )
     return f"{type(value).__module__}.{type(value).__qualname__}:{value!r}"
 
 

@@ -104,11 +104,14 @@ class AuditReport(BaseModel):
     @model_validator(mode="after")
     def _canonicalise(self) -> Self:
         ordered = tuple(
-            sorted(self.findings, key=lambda finding: (
-                _VERDICT_RANK[finding.verdict],
-                finding.code,
-                finding.title,
-            ))
+            sorted(
+                self.findings,
+                key=lambda finding: (
+                    _VERDICT_RANK[finding.verdict],
+                    finding.code,
+                    finding.title,
+                ),
+            )
         )
         overall = (
             min((finding.verdict for finding in ordered), key=_VERDICT_RANK.__getitem__)
@@ -120,7 +123,9 @@ class AuditReport(BaseModel):
         return self
 
     @classmethod
-    def build(cls, findings: list[Finding], scope: dict[str, JsonValue] | None = None) -> AuditReport:
+    def build(
+        cls, findings: list[Finding], scope: dict[str, JsonValue] | None = None
+    ) -> AuditReport:
         return cls(
             findings=tuple(findings),
             overall=Verdict.CLEAR,
@@ -193,7 +198,7 @@ class AuditReport(BaseModel):
 def _canonical(value: Any) -> Any:
     """Normalise a JSON-like tree for byte-stable serialisation (ADR-008)."""
 
-    if value is None or isinstance(value, (str, bool, int)):
+    if value is None or isinstance(value, str | bool | int):
         return value
     if isinstance(value, float):
         if math.isnan(value) or math.isinf(value):
@@ -203,16 +208,16 @@ def _canonical(value: Any) -> Any:
         return value.value
     if isinstance(value, dict):
         return {str(key): _canonical(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, list | tuple):
         return [_canonical(item) for item in value]
     raise TypeError(f"not JSON-serialisable: {type(value).__name__}")
 
 
 __all__ = [
+    "SCHEMA_VERSION",
     "AuditReport",
     "Evidence",
     "Finding",
     "Reason",
-    "SCHEMA_VERSION",
     "Verdict",
 ]

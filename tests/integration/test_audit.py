@@ -1,0 +1,134 @@
+"""End-to-end audit tests on both backends plus NumPy."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+import numpy as np
+import pytest
+from tests.conftest import (
+    pandas_frame,
+    pandas_marker_frame,
+    polars_marker_frame,
+)
+
+import chrona
+from chrona.report import Verdict
+
+
+@pytest.mark.parametrize(
+    ("frame", "backend"),
+    [
+        (pandas_marker_frame(True), "pandas"),
+        (polars_marker_frame(True), "polars"),
+    ],
+)
+def test_leak_marker_is_detected(frame: object, backend: str) -> None:
+    report = chrona.audit(frame, target="y", time="t", entity="entity")
+    assert report.overall is Verdict.LEAK
+    assert report.scope["backend"] == backend
+    finding = report.findings[0]
+    assert finding.code == "LK000"
+    assert finding.evidence is not None
+    assert finding.evidence.kind == "fixture"
+    assert report.exit_code() == 1
+
+
+@pytest.mark.parametrize(
+    ("frame", "backend"),
+    [
+        (pandas_marker_frame(False), "pandas"),
+        (polars_marker_frame(False), "polars"),
+    ],
+)
+def test_control_is_clear(frame: object, backend: str) -> None:
+    report = chrona.audit(frame, target="y", time="t", entity="entity")
+    assert report.overall is Verdict.CLEAR
+    assert report.scope["backend"] == backend
+    assert report.exit_code() == 0
+
+
+def test_pandas_and_polars_verdict_parity() -> None:
+    leak = chrona.audit(pandas_marker_frame(True), target="y", time="t", entity="entity")
+    leak_polars = chrona.audit(polars_marker_frame(True), target="y", time="t", entity="entity")
+    assert leak.overall is leak_polars.overall
+    control = chrona.audit(pandas_marker_frame(False), target="y", time="t", entity="entity")
+    control_polars = chrona.audit(polars_marker_frame(False), target="y", time="t", entity="entity")
+    assert control.overall is control_polars.overall
+
+
+def test_json_is_byte_identical_across_runs() -> None:
+    frame = pandas_marker_frame(True)
+    first = chrona.audit(frame, target="y", time="t", entity="entity", seed=11)
+    second = chrona.audit(frame, target="y", time="t", entity="entity", seed=11)
+    assert first.to_json() == second.to_json()
+
+
+def test_seed_is_recorded() -> None:
+    report = chrona.audit(pandas_frame(), target="y", time="t", entity="entity", seed=99)
+    assert report.scope["seed"] == 99
+
+
+def test_split_is_recorded() -> None:
+    split = chrona.SplitIndices.from_positions(train=[0, 1, 2, 3], test=[8, 9, 10, 11])
+    report = chrona.audit(pandas_frame(), target="y", time="t", entity="entity", split=split)
+    assert report.scope["split"] == {"train_rows": 4, "test_rows": 4}
+
+
+def test_detector_subset() -> None:
+    report = chrona.audit(
+        pandas_frame(),
+        target="y",
+        time="t",
+        entity="entity",
+        detectors=["LK000"],
+    )
+    assert report.scope["detectors"] == ["LK000"]
+
+
+def test_numpy_input_is_audited() -> None:
+    times = np.array(
+        [(datetime(2024, 1, 1) + timedelta(hours=index)).timestamp() for index in range(6)]
+    )
+    values = np.column_stack([times, np.arange(6, dtype=float)])
+    report = chrona.audit(values, target="c1", time="c0")
+    assert report.scope["backend"] == "numpy"
+    assert report.overall is Verdict.CLEAR
+
+
+def test_usage_error_for_unknown_detector() -> None:
+    with pytest.raises(ValueError):
+        chrona.audit(
+            pandas_frame(),
+            target="y",
+            time="t",
+            detectors=["LK123"],
+        )
+
+
+def test_polars_lazyframe_is_accepted() -> None:
+    import polars as pl
+
+    lazy = pl.from_pandas(pandas_frame()).lazy()
+    report = chrona.audit(lazy, target="y", time="t", entity="entity")
+    assert report.scope["backend"] == "polars"
+
+
+def test_evidence_measurements_are_exposed(monkeypatch: pytest.MonkeyPatch) -> None:
+    from chrona import engine
+    from chrona.context import AuditContext
+    from chrona.report import Finding
+
+    class Depth:
+        code = "LK559"
+        requires: frozenset[str] = frozenset()
+        can_leak = True
+
+        def run(self, ctx: AuditContext) -> Finding:
+            ctx.evidence.set("lookahead_depth", 3)
+            return Finding(code="LK559", verdict=Verdict.CLEAR, title="clear")
+
+    monkeypatch.setattr(engine, "all_detectors", lambda: (Depth,))
+    report = chrona.audit(pandas_frame(), target="y", time="t")
+    assert report.scope["lookahead_depth"] == 3
+    assert report.scope["depth_measured"] is True
