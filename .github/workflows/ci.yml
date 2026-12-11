@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint and types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: uv sync --all-extras
+      - run: make lint
+
+  test:
+    name: Test (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: uv sync --all-extras
+      - run: make test
+
+  bench:
+    name: Benchmark gate (fast)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: uv sync --all-extras
+      - run: make bench
+
+  clean-install:
+    name: Clean install (${{ matrix.backend }} only)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [pandas, polars]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: uv build
+      - run: uv venv .clean
+      - run: uv pip install --python .clean/bin/python dist/*.whl ${{ matrix.backend }}
+      - name: Import and audit with only ${{ matrix.backend }}
+        env:
+          CHRONA_BACKEND: ${{ matrix.backend }}
+        run: |
+          .clean/bin/python - <<'PY'
+          import os
+
+          import chrona
+
+          backend = os.environ["CHRONA_BACKEND"]
+          if backend == "pandas":
+              import pandas as pd
+
+              frame = pd.DataFrame(
+                  {"t": pd.date_range("2024-01-01", periods=6, freq="h"), "y": range(6)}
+              )
+          else:
+              import polars as pl
+
+              frame = pl.DataFrame(
+                  {"t": pl.datetime_range(
+                      pl.datetime(2024, 1, 1),
+                      pl.datetime(2024, 1, 1, 5),
+                      "1h",
+                      eager=True,
+                  ), "y": list(range(6))}
+              )
+
+          report = chrona.audit(frame, target="y", time="t")
+          assert report.scope["backend"] == backend
+          print(chrona.__version__, backend, report.overall)
+          PY

@@ -147,11 +147,7 @@ def values_equal(left: Any, right: Any, *, rtol: float, atol: float) -> bool:
 
 
 def _utc_nanoseconds(value: datetime) -> int:
-    delta = (
-        value - datetime(1970, 1, 1)
-        if value.tzinfo is None
-        else value.astimezone(UTC) - _EPOCH
-    )
+    delta = value - datetime(1970, 1, 1) if value.tzinfo is None else value.astimezone(UTC) - _EPOCH
     return (delta.days * 86_400 + delta.seconds) * 1_000_000_000 + delta.microseconds * 1_000
 
 

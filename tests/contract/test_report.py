@@ -177,6 +177,7 @@ def test_canonical_serialises_enums() -> None:
 
 
 def test_canonical_rejects_unknown_types() -> None:
-    report = AuditReport.build([], {"bad": object()})
+    from chrona.report import _canonical
+
     with pytest.raises(TypeError):
-        report.to_json()
+        _canonical(object())

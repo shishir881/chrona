@@ -9,6 +9,7 @@ import pytest
 from tests.conftest import (
     pandas_frame,
     pandas_marker_frame,
+    polars_frame,
     polars_marker_frame,
 )
 
@@ -107,10 +108,7 @@ def test_usage_error_for_unknown_detector() -> None:
 
 
 def test_polars_lazyframe_is_accepted() -> None:
-    import polars as pl
-
-    lazy = pl.from_pandas(pandas_frame()).lazy()
-    report = chrona.audit(lazy, target="y", time="t", entity="entity")
+    report = chrona.audit(polars_frame().lazy(), target="y", time="t", entity="entity")
     assert report.scope["backend"] == "polars"
 
 

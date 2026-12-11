@@ -7,17 +7,23 @@ Stage 0 ships the entry point so the installed script imports cleanly. The real
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Annotated
 
 import typer
 
 app = typer.Typer(add_completion=False, help="Chrona leakage auditor.")
 
 
+@app.callback()
+def _root() -> None:
+    """Keep the CLI a command group so `chrona run ...` stays stable."""
+
+
 @app.command()
 def run(
-    config: Path = typer.Argument(..., help="Path to audit.toml"),
-    output_format: str = typer.Option("text", "--format", help="text or json"),
-    strict: bool = typer.Option(False, "--strict", help="Fail on UNDETERMINED"),
+    config: Annotated[Path, typer.Argument(help="Path to audit.toml")],
+    output_format: Annotated[str, typer.Option("--format", help="text or json")] = "text",
+    strict: Annotated[bool, typer.Option("--strict", help="Fail on UNDETERMINED")] = False,
 ) -> None:
     """Run an audit from a TOML configuration file (Stage 3)."""
 

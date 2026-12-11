@@ -1,8 +1,8 @@
 # Chrona v0.1 — Implementation Plan
 
-Status: **Stage 0 in progress**
+Status: **Stage 0 complete** (gate green)
 Source spec: *Chrona: Agent build playbook* (Dec 10, 2026)
-Decisions locked: playbook as source of truth · scaffold without `git` · all eight v0.1 detectors
+Decisions locked: playbook as source of truth · local git repository · all eight v0.1 detectors
 
 ---
 
@@ -11,7 +11,7 @@ Decisions locked: playbook as source of truth · scaffold without `git` · all e
 Chrona is an MIT-licensed Python library that **proves** whether a time-series
 machine-learning evaluation is honest. It audits feature code and data splits for
 leakage and never guesses.
-
+ 
 Every verdict is one of:
 
 | Verdict | Meaning |

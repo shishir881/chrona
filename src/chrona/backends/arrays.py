@@ -30,12 +30,12 @@ AlterMode = Literal["noise", "flip", "missing"]
 def _kind_of_array(dtype: np.dtype[Any]) -> str:
     if np.issubdtype(dtype, np.bool_):
         return "bool"
-    if np.issubdtype(dtype, np.integer) or np.issubdtype(dtype, np.floating):
-        return "numeric"
     if np.issubdtype(dtype, np.datetime64):
         return "datetime"
     if np.issubdtype(dtype, np.timedelta64):
         return "duration"
+    if np.issubdtype(dtype, np.integer) or np.issubdtype(dtype, np.floating):
+        return "numeric"
     if np.issubdtype(dtype, np.str_) or dtype == np.dtype("O"):
         return "string"
     return "other"
@@ -192,9 +192,17 @@ class ArrayFrame:
                 if mode == "missing":
                     altered[row, position] = None
                 elif mode == "flip":
-                    altered[row, position] = (
-                        -value if kind == "numeric" else not value if kind == "bool" else value
-                    )
+                    if kind == "numeric":
+                        altered[row, position] = -value
+                    elif kind == "bool":
+                        altered[row, position] = not value
+                    elif kind in {"datetime", "duration"}:
+                        altered[row, position] = value - np.timedelta64(365, "D")
+                    else:
+                        observed = unique_in_order(
+                            [item for item in self.column(name) if not is_missing(item)]
+                        )
+                        altered[row, position] = _rotate(value, observed)
                 elif kind == "numeric":
                     altered[row, position] = value + float(rng.normal())
                 elif kind == "bool":

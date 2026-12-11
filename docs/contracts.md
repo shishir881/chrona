@@ -127,7 +127,15 @@ class Frame(Protocol):
     def sort_by(self, keys: list[str]) -> "Frame": ...
     def slice_time(self, col: str, before=None, after=None) -> "Frame": ...
     def per_entity_cutoff(self, entity: str | None, time: str, q: float) -> Mapping[Any, Any]: ...
-    def alter_after(self, cutoffs, columns, mode: Literal["noise", "flip", "missing"], seed: int) -> "Frame": ...
+    def alter_after(
+        self,
+        time: str,
+        cutoffs: Mapping[Any, Any],
+        columns: list[str],
+        mode: Literal["noise", "flip", "missing"],
+        seed: int,
+        entity: str | None = None,
+    ) -> "Frame": ...
     def key_align(self, other: "Frame", keys: list[str]) -> tuple["Frame", "Frame"]: ...
     def equal_rows(self, other: "Frame", cols, rtol: float, atol: float) -> RowDiff: ...
     def row_hashes(self, cols: list[str]) -> Sequence[int]: ...
@@ -138,7 +146,9 @@ Additive helpers used by detectors: `height()`, `column(name)`, `take(positions)
 `schema()`, `is_empty()`.
 
 `slice_time` is inclusive of `before` and exclusive of `after`; `alter_after`
-alters rows strictly after the cutoff.
+alters rows strictly after the cutoff. `cutoffs` is a per-entity map keyed by the
+entity value, or `{None: cutoff}` when `entity is None`. Only the named
+`columns` are altered; every other column is preserved byte for byte.
 
 `row_hashes` must be stable across processes and identical for pandas and polars.
 It uses a canonical, dtype-aware byte encoding (blake2b), never Python's salted

@@ -7,8 +7,8 @@ verdicts: `LEAK`, `CLEAR`, `UNDETERMINED`, or `OUT_OF_SCOPE`. A `LEAK` always
 comes with reproducible evidence. Chrona never guesses and never returns
 `CLEAR` by default.
 
-> Status: **Stage 0 (foundation)**. The package runs end to end with a fake
-> detector on pandas and polars. Real detectors arrive in Stages 1–2.
+> Status: **Stage 0 complete (gate green)**. The package runs end to end with a
+> fake detector on pandas and polars. Real detectors arrive in Stages 1–2.
 
 ## Why
 

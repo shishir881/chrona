@@ -119,4 +119,6 @@ tests/ docs/ examples/ .github/workflows/
 
 ## Current stage
 
-Stage 0: foundation. No real detector. The fake `LK000` exercises the pipeline.
+Stage 0: foundation — **complete**, `make gate` green. No real detector yet; the
+fake `LK000` exercises the pipeline. Stage 1 (LK101/LK201/LK202) has **not**
+started and must not start in the same change as Stage 0 close.

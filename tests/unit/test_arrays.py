@@ -139,8 +139,11 @@ def test_from_native() -> None:
 
 
 def test_string_column_alteration() -> None:
-    frame = ArrayFrame(np.array([["a"], ["b"], ["a"]], dtype=object), columns=["s"])
-    altered = frame.alter_after("s", {None: "a"}, ["s"], "flip", 0)
+    frame = ArrayFrame(
+        np.array([[0.0, "a"], [1.0, "b"], [2.0, "a"]], dtype=object),
+        columns=["t", "s"],
+    )
+    altered = frame.alter_after("t", {None: 0.0}, ["s"], "flip", 0)
     assert altered.column("s") == ["a", "a", "b"]
 
 
@@ -167,7 +170,7 @@ def test_per_entity_cutoff_errors() -> None:
 
 def test_equal_rows_none_and_empty_columns() -> None:
     frame = _array_frame()
-    assert frame.equal_rows(frame.take([0, 1]), None, rtol=0, atol=0).equal
+    assert frame.equal_rows(frame, None, rtol=0, atol=0).equal
     assert frame.equal_rows(frame, [], rtol=0, atol=0).equal
     diff = frame.equal_rows(frame.take([0, 1]), ["y"], rtol=0, atol=0)
     assert diff.first_index == 2

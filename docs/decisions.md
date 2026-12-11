@@ -140,10 +140,31 @@ non-finite values deliberately.
 **Context.** The playbook's workflow relies on one branch per stage and one
 detector per commit. The project owner asked for a scaffold without `git`.
 
-**Decision.** Build the working tree without `git init`. Snapshot each stage
-under `docs/snapshots/` until a repository exists. `git init` (local only) is
-recommended before Stage 1 and is required before CI can run.
+**Decision.** Build the working tree without `git init` during initial
+scaffolding. A local-only repository may be initialized before Stage 1; it is
+required before CI can run.
 
-**Consequences.** Commit-level review is unavailable during Stage 0. The gate
-is still reproducible via `make gate`; snapshot diffs substitute for commit
-diffs.
+**Amendment (Stage 0 close).** A local repository now exists (`git init` plus
+bootstrap commits). Stage 0 work is committed as a single reviewable change.
+Snapshot diffs are no longer needed.
+
+**Consequences.** Commit-level review is available from Stage 1 onward. The
+gate remains reproducible via `make gate`.
+
+---
+
+## ADR-010 — `alter_after` takes the time column and entity key (Stage 0)
+
+**Context.** The first draft of the backend protocol had
+`alter_after(cutoffs, columns, mode, seed)`. A frame operation must know which
+column holds the timestamp and which column holds the entity, otherwise it
+cannot apply per-entity cutoffs or do so identically on pandas and polars.
+
+**Decision.** The signature is
+`alter_after(time, cutoffs, columns, mode, seed, entity=None)`. `cutoffs` is
+keyed by entity value (`{None: cutoff}` for a global cutoff). Rows strictly
+after their cutoff are altered; all other rows and columns are untouched. The
+operation is deterministic for a given `seed` and column name.
+
+**Consequences.** `docs/contracts.md` matches the implementation. The array
+adapter exposes the same signature so LK101/LK205 can run on tensors in v0.2.
