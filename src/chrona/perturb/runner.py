@@ -50,8 +50,11 @@ def run_once(fn: Any, payload: Any, *, timeout_s: float) -> RunResult:
         return RunResult("timeout", message="time budget exhausted")
     started = time.perf_counter()
     try:
-        values = Parallel(n_jobs=1, backend="loky", timeout=timeout_s)(
-            delayed(_invoke)(fn, copy.deepcopy(payload))
+        # n_jobs=1 selects joblib's SequentialBackend, which silently ignores
+        # ``timeout``. Two workers (only one task is submitted) keeps the loky
+        # backend and its timeout/termination behaviour.
+        values = Parallel(n_jobs=2, backend="loky", timeout=timeout_s)(
+            [delayed(_invoke)(fn, copy.deepcopy(payload))]
         )
     except Exception as exc:  # noqa: BLE001 - user code may raise anything
         duration = time.perf_counter() - started

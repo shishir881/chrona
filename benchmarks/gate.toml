@@ -1,0 +1,12 @@
+# Protected gate thresholds. Do not lower these to make a stage pass (ADR/gate
+# integrity rule). Changes require an entry in docs/decisions.md.
+
+schema_version = 1
+
+[thresholds]
+false_alarms = 0
+recall = 0.95
+undetermined_rate = 0.05
+parity = 1.0
+determinism = 1.0
+max_seconds = 30.0

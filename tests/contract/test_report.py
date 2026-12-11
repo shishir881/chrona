@@ -1,0 +1,151 @@
+"""Canonical report contract tests."""
+
+from __future__ import annotations
+
+import json
+import math
+
+import pytest
+from pydantic import ValidationError
+
+from chrona import __version__
+from chrona.report import AuditReport, Evidence, Finding, Reason, Verdict
+
+
+def _finding(verdict: Verdict, code: str = "LK101") -> Finding:
+    if verdict is Verdict.LEAK:
+        return Finding(
+            code=code,
+            verdict=verdict,
+            title="leak",
+            evidence=Evidence(kind="perturbation", details={"k": 1}, seed=7),
+        )
+    if verdict is Verdict.CLEAR:
+        return Finding(code=code, verdict=verdict, title="clear")
+    return Finding(
+        code=code,
+        verdict=verdict,
+        title=verdict.value.lower(),
+        reason=Reason.NO_TIME_COLUMN,
+    )
+
+
+def test_finding_requires_reason_for_undetermined() -> None:
+    with pytest.raises(ValidationError):
+        Finding(code="LK101", verdict=Verdict.UNDETERMINED, title="x")
+
+
+def test_finding_requires_evidence_for_leak() -> None:
+    with pytest.raises(ValidationError):
+        Finding(code="LK101", verdict=Verdict.LEAK, title="x")
+
+
+def test_finding_rejects_reason_on_leak() -> None:
+    with pytest.raises(ValidationError):
+        Finding(
+            code="LK101",
+            verdict=Verdict.LEAK,
+            title="x",
+            reason=Reason.NO_TIME_COLUMN,
+            evidence=Evidence(kind="perturbation", details={}, seed=0),
+        )
+
+
+def test_finding_code_pattern() -> None:
+    with pytest.raises(ValidationError):
+        Finding(code="LK1", verdict=Verdict.CLEAR, title="x")
+
+
+def test_report_sorts_and_derives_overall() -> None:
+    report = AuditReport.build(
+        [
+            _finding(Verdict.CLEAR, "LK204"),
+            _finding(Verdict.OUT_OF_SCOPE, "LK203"),
+            _finding(Verdict.UNDETERMINED, "LK202"),
+            _finding(Verdict.LEAK, "LK101"),
+        ],
+        {"backend": "pandas"},
+    )
+    assert [finding.verdict for finding in report.findings] == [
+        Verdict.LEAK,
+        Verdict.UNDETERMINED,
+        Verdict.OUT_OF_SCOPE,
+        Verdict.CLEAR,
+    ]
+    assert report.overall is Verdict.LEAK
+
+
+def test_empty_report_is_clear() -> None:
+    report = AuditReport.build([])
+    assert report.overall is Verdict.CLEAR
+    assert report.exit_code() == 0
+
+
+def test_canonical_json_is_stable_and_sorted() -> None:
+    report = AuditReport.build([_finding(Verdict.LEAK)], {"b": 2, "a": 1})
+    first = report.to_json()
+    second = report.to_json()
+    assert first == second
+    assert first == json.dumps(json.loads(first), sort_keys=True, separators=(",", ":"))
+    assert '"a":1' in first
+
+
+def test_canonical_json_normalises_negative_zero() -> None:
+    report = AuditReport.build(
+        [
+            Finding(
+                code="LK101",
+                verdict=Verdict.LEAK,
+                title="leak",
+                evidence=Evidence(kind="perturbation", details={"value": -0.0}, seed=0),
+            )
+        ],
+        {"x": -0.0},
+    )
+    assert "-0.0" not in report.to_json()
+    assert "0.0" in report.to_json()
+
+
+def test_canonical_json_rejects_non_finite() -> None:
+    report = AuditReport.build(
+        [
+            Finding(
+                code="LK101",
+                verdict=Verdict.LEAK,
+                title="leak",
+                evidence=Evidence(kind="perturbation", details={"value": math.nan}, seed=0),
+            )
+        ]
+    )
+    with pytest.raises(ValueError):
+        report.to_json()
+
+
+def test_exit_codes() -> None:
+    assert AuditReport.build([]).exit_code() == 0
+    assert AuditReport.build([_finding(Verdict.CLEAR)]).exit_code() == 0
+    assert AuditReport.build([_finding(Verdict.UNDETERMINED)]).exit_code() == 0
+    assert AuditReport.build([_finding(Verdict.UNDETERMINED)]).exit_code(strict=True) == 2
+    assert AuditReport.build([_finding(Verdict.LEAK)]).exit_code() == 1
+    assert AuditReport.build([_finding(Verdict.LEAK)]).exit_code(strict=True) == 1
+
+
+def test_text_renderer_mentions_every_verdict() -> None:
+    report = AuditReport.build(
+        [
+            _finding(Verdict.LEAK),
+            _finding(Verdict.UNDETERMINED),
+            _finding(Verdict.OUT_OF_SCOPE),
+            _finding(Verdict.CLEAR),
+        ]
+    )
+    text = report.to_text()
+    for verdict in Verdict:
+        assert verdict.value in text
+    assert "scope:" in text
+
+
+def test_chrona_version_is_embedded() -> None:
+    report = AuditReport.build([])
+    assert report.chrona_version == __version__
+    assert report.schema_version == "1"
