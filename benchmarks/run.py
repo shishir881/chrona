@@ -44,10 +44,14 @@ def _load_thresholds() -> dict[str, float]:
 
 def _run_case(case: Case, backend: str, seed: int) -> Observation:
     inputs = case.build(seed, backend)
+    kwargs = dict(inputs.kwargs)
+    # Run only the detector under test. Multi-detector cases (for example LK202
+    # consuming LK101's measured depth) must list both codes explicitly.
+    kwargs.setdefault("detectors", [case.detector])
     started = time.perf_counter()
     try:
-        first = audit(inputs.data, seed=seed, **inputs.kwargs)
-        second = audit(inputs.data, seed=seed, **inputs.kwargs)
+        first = audit(inputs.data, seed=seed, **kwargs)
+        second = audit(inputs.data, seed=seed, **kwargs)
         determinism = first.to_json() == second.to_json()
         verdict = first.overall.value
         error = None

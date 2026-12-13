@@ -168,3 +168,28 @@ operation is deterministic for a given `seed` and column name.
 
 **Consequences.** `docs/contracts.md` matches the implementation. The array
 adapter exposes the same signature so LK101/LK205 can run on tensors in v0.2.
+
+---
+
+## ADR-011 — Micro-steps are the unit of work (Stage 1)
+
+**Context.** Stage 0 was delivered as one large change. It passed the gate, but
+the reviewer could not follow what happened without reconstructing the whole
+diff. The user asked for each stage to be split into small steps, each with a
+short learning note, a progress update, and its own commit.
+
+**Decision.** From Stage 1 onward, each stage is split into numbered
+micro-steps. One micro-step is executed per turn: implement only that step, run
+its tests, write `docs/learn/NN-title.md` (~250 words), update `PROGRESS.md`
+and its glossary, commit, and stop until the user says **next**.
+`docs/process.md` is the map and `PROGRESS.md` is the live state.
+
+A detector may span several micro-commits on the stage branch (red recipes,
+implementation, docs/torture). This relaxes the literal "one detector per
+commit" rule; the stage branch is still reviewed as one unit and merged only
+after the Stage gate. No micro-step may mix two detectors.
+
+**Consequences.** More commits, each easier to review. Red recipe commits are
+expected on the stage branch; `main` stays green. The learning notes become the
+human-readable history that `git log` alone cannot provide.
+

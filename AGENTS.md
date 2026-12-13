@@ -106,7 +106,9 @@ tests/ docs/ examples/ .github/workflows/
 
 ## How to work
 
-- One branch per stage. Conventional commits. One detector per commit.
+- One branch per stage. Conventional commits. One detector per commit (see the
+  micro-step exception in ADR-011: a detector may span several red/green
+  micro-commits on the stage branch).
 - Before coding a stage, restate the plan in 10 lines and list the files you
   will touch.
 - After coding, run `make gate`, paste the real output, and **STOP**. Do not
@@ -117,8 +119,30 @@ tests/ docs/ examples/ .github/workflows/
   probe, near-duplicate matching, notebook linter, torch. Do not build them
   early.
 
-## Current stage
+## Micro-step protocol (permanent)
 
-Stage 0: foundation — **complete**, `make gate` green. No real detector yet; the
-fake `LK000` exercises the pipeline. Stage 1 (LK101/LK201/LK202) has **not**
-started and must not start in the same change as Stage 0 close.
+Stage work is split into micro-steps. `docs/process.md` is the map and
+`PROGRESS.md` is the live state. In every micro-step:
+
+1. Read `PROGRESS.md` → **Resume here** and do only that micro-step. Do not
+   start the next one.
+2. Run the smallest relevant tests. Run `make gate` when the step can be green.
+   For a deliberately red recipe step, run the targeted benchmark and paste the
+   failing case; say clearly that red is expected.
+3. Write a ~250-word note in `docs/learn/NN-title.md` using
+   `docs/learn/000-template.md`.
+4. Update `PROGRESS.md`: status, micro-step table, log, glossary, and **Resume
+   here**.
+5. Commit only this micro-step's files with a conventional message.
+6. **Stop** and report. Do not start the next micro-step until the user says
+   **next**.
+
+If a step reveals new work, add it to `docs/process.md` and `PROGRESS.md` before
+doing it. Never change a gate threshold, never turn `UNDETERMINED` into `CLEAR`,
+and never claim a gate passed without pasting the real output.
+
+## Current micro-step
+
+Stage 1 — proof core. Micro-step **01 of 16** is complete. The next micro-step
+is **02 — LK201 leak + control recipes (red)**. Do not start it until the user
+says **next**. `PROGRESS.md` is authoritative if this line is stale.
