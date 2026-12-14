@@ -4,23 +4,27 @@ Live state for the micro-step workflow. `docs/process.md` explains the loop;
 this file says exactly where we are.
 
 **Stage:** 1 — proof core
-**Micro-step:** 01 of 16 — complete
+**Micro-step:** 02 of 16 — complete (red, expected)
 **Branch:** `stage-1/proof-core`
-**Last gate:** green (micro-step 01, commit `252940f`; targeted benchmark red is
-recorded per step)
-**Next turn:** say **next** to run micro-step 02.
+**Last gate:** not green at step 02 by design: targeted LK201 benchmark is red
+(`UNDETERMINED`, unknown detector). Last full green gate: step 01, commit
+`252940f`.
+**Next turn:** say **next** to run micro-step 03.
 
 ## Resume here
 
-Read `docs/process.md`, then execute micro-step **02 — LK201 leak + control
-recipes (red)**:
+Read `docs/process.md`, then execute micro-step **03 — LK201 detector + unit
+tests**:
 
-1. Add `benchmarks/recipes/lk201.py` with pair 7: a shuffled split (leak) and a
-   chronological split (control) over identical data.
-2. Register it in `benchmarks/recipes/__init__.py`.
-3. Run `uv run python -m benchmarks.run --filter lk201`; the leak case must not
-   be `LEAK` yet.
-4. Write `docs/learn/02-lk201-red-recipes.md`, update this file, commit, stop.
+1. Add `src/chrona/detectors/lk201_split_order.py`: every test timestamp must be
+   later than the latest train timestamp in its scope; evidence is the offending
+   pair. Missing time ⇒ `UNDETERMINED`; unorderable ties ⇒
+   `UNDETERMINED(ties_unorderable)`.
+2. Register it in `src/chrona/detectors/__init__.py`.
+3. Add `tests/detectors/test_lk201.py` (leak, control, missing time, ties).
+4. Run `uv run python -m benchmarks.run --filter lk201` and `make gate`; both
+   must be green.
+5. Write `docs/learn/03-lk201-detector.md`, update this file, commit, stop.
 
 ## Stage map
 
@@ -53,7 +57,7 @@ step list; each row is one turn.
 | # | Micro-step | State | Commit | Note |
 |---|---|---|---|---|
 | 01 | Adopt micro-step workflow; harness runs only the case's detector | done | this commit | [01](docs/learn/01-stage-1-readiness.md) |
-| 02 | LK201 shuffled-split leak + chronological control | pending | — | — |
+| 02 | LK201 shuffled-split leak + chronological control | done (red) | this commit | [02](docs/learn/02-lk201-red-recipes.md) |
 | 03 | LK201 detector + unit tests | pending | — | — |
 | 04 | LK201 torture fixtures + docs + benchmark | pending | — | — |
 | 05 | LK202 no-gap leak + gap-h control | pending | — | — |
@@ -79,6 +83,16 @@ step list; each row is one turn.
 - Benchmark cases now pass `detectors=[case.detector]`, so a not-yet-implemented
   detector fails as `UNDETERMINED` instead of hiding behind `LK000`'s `CLEAR`.
 - `make gate` green; see the note for the exact output.
+
+### 02 — LK201 red recipes (2026-12-14)
+
+- Added `benchmarks/recipes/lk201.py` (playbook pair 7): an interleaved 12/12
+  split (leak) and a chronological 12/12 split (control) on one frame.
+- Registered it in `benchmarks/recipes/__init__.py`.
+- Targeted run is red as intended: both cases are `UNDETERMINED` because
+  `LK201` is not registered (`unknown detector code(s): LK201`). False alarms 0,
+  parity 1.000; recall 0.000 and determinism 0.000 are the expected red signal.
+- `tests/docs` green after the note; `ruff`/`mypy` green.
 
 ## Glossary
 
