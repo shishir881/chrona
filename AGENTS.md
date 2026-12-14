@@ -121,8 +121,9 @@ tests/ docs/ examples/ .github/workflows/
 
 ## Micro-step protocol (permanent)
 
-Stage work is split into micro-steps. `docs/process.md` is the map and
-`PROGRESS.md` is the live state. In every micro-step:
+Stage work is split into micro-steps. `docs/process.md` defines the rules;
+`PROGRESS.md` is the single live tracker (steps, status, log, glossary);
+`docs/learn/` holds one note per completed step. In every micro-step:
 
 1. Read `PROGRESS.md` → **Resume here** and do only that micro-step. Do not
    start the next one.
@@ -137,9 +138,9 @@ Stage work is split into micro-steps. `docs/process.md` is the map and
 6. **Stop** and report. Do not start the next micro-step until the user says
    **next**.
 
-If a step reveals new work, add it to `docs/process.md` and `PROGRESS.md` before
-doing it. Never change a gate threshold, never turn `UNDETERMINED` into `CLEAR`,
-and never claim a gate passed without pasting the real output.
+If a step reveals new work, add it to `PROGRESS.md` before doing it. Never
+change a gate threshold, never turn `UNDETERMINED` into `CLEAR`, and never claim
+a gate passed without pasting the real output.
 
 ## Current micro-step
 

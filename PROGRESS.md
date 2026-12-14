@@ -6,7 +6,8 @@ this file says exactly where we are.
 **Stage:** 1 — proof core
 **Micro-step:** 01 of 16 — complete
 **Branch:** `stage-1/proof-core`
-**Last gate:** green (Stage 0 close, commit `27d7cfb`; re-run after micro-step 01)
+**Last gate:** green (micro-step 01, commit `252940f`; targeted benchmark red is
+recorded per step)
 **Next turn:** say **next** to run micro-step 02.
 
 ## Resume here
@@ -29,6 +30,23 @@ recipes (red)**:
 | 1 | LK101, LK201, LK202 | not run | in progress |
 | 2 | LK102, LK103, LK203, LK204, LK205 | not run | not started |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
+
+## Stage 1 workflow
+
+The stage runs in five connected phases. The table below is the authoritative
+step list; each row is one turn.
+
+1. **LK201 — split order (02–04).** Recipes first (red), then the detector
+   (green), then torture fixtures and docs.
+2. **LK202 — gap / embargo (05–07).** Same red-green-docs rhythm; it uses
+   LK101's depth when available and `+0` when LK101 did not run.
+3. **LK101 primitives (08–11).** Cutoffs, comparison, alteration, depth. Each is
+   a separate module with unit tests, so the detector is assembled from tested
+   parts.
+4. **LK101 — look-ahead (12–15).** Recipes red, detector green, depth evidence,
+   then torture fixtures, docs, and the performance cap.
+5. **Integration and gate (16).** LK202 consumes LK101's measured depth; run the
+   full Stage 1 gate.
 
 ## Stage 1 micro-steps
 

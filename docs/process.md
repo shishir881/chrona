@@ -1,7 +1,9 @@
 # Development process: micro-steps
 
-Status: active from Stage 1. This file is the map; `PROGRESS.md` is the live
-state.
+Status: active from Stage 1. This file defines the **rules** of the loop.
+`PROGRESS.md` is the single live tracker (steps, status, log, glossary).
+`docs/learn/` holds one learning note per completed micro-step. Do not duplicate
+the step list or status here.
 
 ## Why
 
@@ -18,7 +20,7 @@ what changed, why, what proved it, and what comes next.
 1. Read `PROGRESS.md` → **Resume here** and the current row in the micro-step
    table.
 2. Do only that micro-step. Do not start the next one.
-3. If the step is bigger than one sitting, split it: update this file and
+3. If the step is bigger than one sitting, split it: add the new row to
    `PROGRESS.md` first, then do the first half.
 4. Run the smallest relevant tests:
    - unit or integration test for the touched module;
@@ -68,29 +70,18 @@ threshold to make a step pass (hard rule 10).
 
 One micro-step, one commit. Never mix two detectors in a micro-step.
 
-## Stage 1 map (proof core)
+## Where things live
 
-Each row is one turn. The state is the state of the targeted benchmark after the
-step; the gate clause says whether `make gate` is expected to pass.
+| File / directory | Purpose |
+|---|---|
+| `PROGRESS.md` | The only live tracker: current step, full step table, phase grouping, log, glossary, **Resume here**. |
+| `docs/learn/NN-title.md` | The ~250-word learning note for one completed micro-step. |
+| `docs/process.md` (this file) | The rules: loop, red/green policy, tests, commit convention. No status and no step list. |
+| `docs/decisions.md` | Durable technical decisions that outlive a step. |
+| `AGENTS.md` | Hard rules plus the current micro-step pointer. |
 
-| # | Micro-step | State | Gate | Main files |
-|---|---|---|---|---|
-| 01 | Adopt micro-step workflow; harness runs only the case's detector | green | pass | `docs/process.md`, `PROGRESS.md`, `docs/learn/*`, `AGENTS.md`, `benchmarks/run.py` |
-| 02 | LK201 shuffled-split leak + chronological control | red | expected fail | `benchmarks/recipes/lk201.py` |
-| 03 | LK201 detector + unit tests | green | pass | `src/chrona/detectors/lk201_split_order.py`, `tests/detectors/test_lk201.py` |
-| 04 | LK201 torture fixtures + docs + benchmark | green | pass | `tests/detectors/test_lk201_torture.py`, `docs/detectors/lk201.md` |
-| 05 | LK202 no-gap leak + gap-h control | red | expected fail | `benchmarks/recipes/lk202.py` |
-| 06 | LK202 detector + unit tests (depth absent ⇒ +0) | green | pass | `src/chrona/detectors/lk202_gap.py`, `tests/detectors/test_lk202.py` |
-| 07 | LK202 torture fixtures + docs + benchmark | green | pass | `tests/detectors/test_lk202_torture.py`, `docs/detectors/lk202.md` |
-| 08 | Cutoff selection (per-entity quantiles) | green | pass | `src/chrona/perturb/cutoffs.py`, `tests/unit/test_cutoffs.py` |
-| 09 | Output alignment + comparison | green | pass | `src/chrona/perturb/compare.py`, `tests/unit/test_compare.py` |
-| 10 | Alteration orchestration (noise/flip/missing) | green | pass | `src/chrona/perturb/alter.py`, `tests/unit/test_alter.py` |
-| 11 | Budget-aware depth search | green | pass | `src/chrona/perturb/depth.py`, `tests/unit/test_depth.py` |
-| 12 | LK101 recipe pairs 1–3 (shift, centered roll, full-series norm) | red | expected fail | `benchmarks/recipes/lk101.py` |
-| 13 | LK101 detector core: determinism, trials, alignment, first diff | green | pass | `src/chrona/detectors/lk101_lookahead.py`, `tests/detectors/test_lk101.py` |
-| 14 | LK101 depth measurement + evidence store | green | pass | `src/chrona/detectors/lk101_lookahead.py`, `tests/detectors/test_lk101_depth.py` |
-| 15 | LK101 torture fixtures, docs, performance cap | green | pass | `tests/detectors/test_lk101_torture.py`, `docs/detectors/lk101.md` |
-| 16 | LK202 × LK101 depth integration; Stage 1 gate | green | pass | `benchmarks/recipes/lk202.py`, `docs/benchmark.md`, `PROGRESS.md` |
+When a step is done, update `PROGRESS.md` and add the note. Do not copy the step
+table into `docs/process.md` or repeat the same status in all three places.
 
 ## Adding or changing a micro-step
 
