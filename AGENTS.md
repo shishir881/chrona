@@ -144,7 +144,7 @@ a gate passed without pasting the real output.
 
 ## Current micro-step
 
-Stage 1 — proof core. Micro-step **02 of 16** is complete (LK201 red recipes).
-The next micro-step is **03 — LK201 detector + unit tests**. Do not start it
-until the user says **next**. `PROGRESS.md` is authoritative if this line is
-stale.
+Stage 1 — proof core. Micro-step **03 of 16** is complete (LK201 detector). The
+next micro-step is **04 — LK201 torture fixtures + docs + benchmark**. Do not
+start it until the user says **next**. `PROGRESS.md` is authoritative if this
+line is stale.

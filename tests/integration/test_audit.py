@@ -43,7 +43,8 @@ def test_leak_marker_is_detected(frame: object, backend: str) -> None:
     ],
 )
 def test_control_is_clear(frame: object, backend: str) -> None:
-    report = chrona.audit(frame, target="y", time="t", entity="entity")
+    split = chrona.SplitIndices.from_positions(train=range(6), test=range(6, 12))
+    report = chrona.audit(frame, target="y", time="t", entity="entity", split=split)
     assert report.overall is Verdict.CLEAR
     assert report.scope["backend"] == backend
     assert report.exit_code() == 0
@@ -92,7 +93,8 @@ def test_numpy_input_is_audited() -> None:
         [(datetime(2024, 1, 1) + timedelta(hours=index)).timestamp() for index in range(6)]
     )
     values = np.column_stack([times, np.arange(6, dtype=float)])
-    report = chrona.audit(values, target="c1", time="c0")
+    split = chrona.SplitIndices.from_positions(train=range(3), test=range(3, 6))
+    report = chrona.audit(values, target="c1", time="c0", split=split)
     assert report.scope["backend"] == "numpy"
     assert report.overall is Verdict.CLEAR
 

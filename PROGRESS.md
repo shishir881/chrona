@@ -4,27 +4,24 @@ Live state for the micro-step workflow. `docs/process.md` explains the loop;
 this file says exactly where we are.
 
 **Stage:** 1 — proof core
-**Micro-step:** 02 of 16 — complete (red, expected)
+**Micro-step:** 03 of 16 — complete
 **Branch:** `stage-1/proof-core`
-**Last gate:** not green at step 02 by design: targeted LK201 benchmark is red
-(`UNDETERMINED`, unknown detector). Last full green gate: step 01, commit
-`252940f`.
-**Next turn:** say **next** to run micro-step 03.
+**Last gate:** green (micro-step 03, this commit; 192 tests, coverage 92.56%,
+LK201 recall 1.000 on both backends)
+**Next turn:** say **next** to run micro-step 04.
 
 ## Resume here
 
-Read `docs/process.md`, then execute micro-step **03 — LK201 detector + unit
-tests**:
+Read `docs/process.md`, then execute micro-step **04 — LK201 torture fixtures +
+docs + benchmark**:
 
-1. Add `src/chrona/detectors/lk201_split_order.py`: every test timestamp must be
-   later than the latest train timestamp in its scope; evidence is the offending
-   pair. Missing time ⇒ `UNDETERMINED`; unorderable ties ⇒
-   `UNDETERMINED(ties_unorderable)`.
-2. Register it in `src/chrona/detectors/__init__.py`.
-3. Add `tests/detectors/test_lk201.py` (leak, control, missing time, ties).
-4. Run `uv run python -m benchmarks.run --filter lk201` and `make gate`; both
-   must be green.
-5. Write `docs/learn/03-lk201-detector.md`, update this file, commit, stop.
+1. Add `tests/detectors/test_lk201_torture.py`: tz-aware timestamps, unsorted
+   entity timestamps, ten entities with different ranges, duplicate timestamps,
+   a one-row test set, NaN in non-time columns, and both backends.
+2. Write `docs/detectors/lk201.md`: what it proves, every `UNDETERMINED`
+   reason, the refusals, a worked leak/control, and its limits.
+3. Run `make gate`; the full benchmark must stay green.
+4. Write `docs/learn/04-lk201-torture-docs.md`, update this file, commit, stop.
 
 ## Stage map
 
@@ -58,7 +55,7 @@ step list; each row is one turn.
 |---|---|---|---|---|
 | 01 | Adopt micro-step workflow; harness runs only the case's detector | done | this commit | [01](docs/learn/01-stage-1-readiness.md) |
 | 02 | LK201 shuffled-split leak + chronological control | done (red) | this commit | [02](docs/learn/02-lk201-red-recipes.md) |
-| 03 | LK201 detector + unit tests | pending | — | — |
+| 03 | LK201 detector + unit tests | done | this commit | [03](docs/learn/03-lk201-detector.md) |
 | 04 | LK201 torture fixtures + docs + benchmark | pending | — | — |
 | 05 | LK202 no-gap leak + gap-h control | pending | — | — |
 | 06 | LK202 detector + unit tests (depth absent ⇒ +0) | pending | — | — |
@@ -94,6 +91,20 @@ step list; each row is one turn.
   parity 1.000; recall 0.000 and determinism 0.000 are the expected red signal.
 - `tests/docs` green after the note; `ruff`/`mypy` green.
 
+### 03 — LK201 detector (2026-12-15)
+
+- Added `lk201_split_order.py`: per-entity scope when train/test share entities,
+  global scope otherwise (including `new_entities`); `LEAK` when
+  `min(test) <= max(train)`.
+- Evidence is the offending pair (`train_time`, `test_time`), the scope label,
+  row counts, and the number of violating scopes.
+- Missing/incomparable times ⇒ `UNDETERMINED(ties_unorderable)`; test-only
+  entities ⇒ `UNDETERMINED(missing_context)`; a proven leak still wins.
+- Added `tests/detectors/test_lk201.py` (27 tests). Repaired three integration
+  tests to pass a chronological split now that default audits include LK201.
+- `make gate` green: 192 tests, coverage 92.56%, LK201 recall 1.000, parity
+  1.000, determinism 1.000.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -114,6 +125,7 @@ step list; each row is one turn.
 | **Depth (k)** | Smallest shift such that altering rows from `t+k` changes row `t`. |
 | **Required gap** | `horizon + depth`; LK202 compares it with the measured split gap. |
 | **Measured gap** | Earliest test time minus latest train time, per scope. |
+| **Offending pair** | LK201 evidence: the latest train timestamp and the earliest test timestamp that is not later than it. |
 | **Row semantics** | `origin` (feature timestamp) or `target` (label timestamp). |
 | **Goal** | `future_time` (same entities) or `new_entities` (holdout entities). |
 | **Red / green** | Expected failing / passing state of the targeted benchmark. |
