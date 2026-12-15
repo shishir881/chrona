@@ -4,24 +4,24 @@ Live state for the micro-step workflow. `docs/process.md` explains the loop;
 this file says exactly where we are.
 
 **Stage:** 1 — proof core
-**Micro-step:** 03 of 16 — complete
+**Micro-step:** 04 of 16 — complete
 **Branch:** `stage-1/proof-core`
-**Last gate:** green (micro-step 03, this commit; 192 tests, coverage 92.56%,
+**Last gate:** green (micro-step 04, this commit; 204 tests, coverage 92.56%,
 LK201 recall 1.000 on both backends)
-**Next turn:** say **next** to run micro-step 04.
+**Next turn:** say **next** to run micro-step 05.
 
 ## Resume here
 
-Read `docs/process.md`, then execute micro-step **04 — LK201 torture fixtures +
-docs + benchmark**:
+Read `docs/process.md`, then execute micro-step **05 — LK202 no-gap leak +
+gap-h control (red)**:
 
-1. Add `tests/detectors/test_lk201_torture.py`: tz-aware timestamps, unsorted
-   entity timestamps, ten entities with different ranges, duplicate timestamps,
-   a one-row test set, NaN in non-time columns, and both backends.
-2. Write `docs/detectors/lk201.md`: what it proves, every `UNDETERMINED`
-   reason, the refusals, a worked leak/control, and its limits.
-3. Run `make gate`; the full benchmark must stay green.
-4. Write `docs/learn/04-lk201-torture-docs.md`, update this file, commit, stop.
+1. Add `benchmarks/recipes/lk202.py` with pair 8: a no-gap split (leak) and a
+   control whose gap is at least `horizon`; same frame, only the split boundary
+   and/or horizon changes.
+2. Register it in `benchmarks/recipes/__init__.py`.
+3. Run `uv run python -m benchmarks.run --filter lk202`; the leak must be red
+   (`UNDETERMINED`, unknown LK202), not hidden behind another detector.
+4. Write `docs/learn/05-lk202-red-recipes.md`, update this file, commit, stop.
 
 ## Stage map
 
@@ -56,7 +56,7 @@ step list; each row is one turn.
 | 01 | Adopt micro-step workflow; harness runs only the case's detector | done | this commit | [01](docs/learn/01-stage-1-readiness.md) |
 | 02 | LK201 shuffled-split leak + chronological control | done (red) | this commit | [02](docs/learn/02-lk201-red-recipes.md) |
 | 03 | LK201 detector + unit tests | done | this commit | [03](docs/learn/03-lk201-detector.md) |
-| 04 | LK201 torture fixtures + docs + benchmark | pending | — | — |
+| 04 | LK201 torture fixtures + docs + benchmark | done | this commit | [04](docs/learn/04-lk201-torture-docs.md) |
 | 05 | LK202 no-gap leak + gap-h control | pending | — | — |
 | 06 | LK202 detector + unit tests (depth absent ⇒ +0) | pending | — | — |
 | 07 | LK202 torture fixtures + docs + benchmark | pending | — | — |
@@ -105,6 +105,18 @@ step list; each row is one turn.
 - `make gate` green: 192 tests, coverage 92.56%, LK201 recall 1.000, parity
   1.000, determinism 1.000.
 
+### 04 — LK201 torture fixtures and docs (2026-12-15)
+
+- Added `test_lk201_torture.py`: `+05:45` timezone, reversed row order, ten
+  entities with different ranges, duplicate timestamps, one-row test set, and
+  NaN in non-time columns, on both backends. All 12 fixtures passed without
+  changing the detector.
+- Added `docs/detectors/lk201.md` and linked it from the detector index:
+  claim, scope rules, evidence, `UNDETERMINED`/`OUT_OF_SCOPE`, worked example,
+  and limits.
+- `make gate` green: 204 tests, coverage 92.56%, LK201 recall 1.000, parity
+  1.000, determinism 1.000.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -129,4 +141,5 @@ step list; each row is one turn.
 | **Row semantics** | `origin` (feature timestamp) or `target` (label timestamp). |
 | **Goal** | `future_time` (same entities) or `new_entities` (holdout entities). |
 | **Red / green** | Expected failing / passing state of the targeted benchmark. |
+| **Torture fixture** | An awkward but in-scope input that must not change the verdict or crash the detector. |
 | **Micro-step** | One small committed change with tests, a note, and a progress row. |
