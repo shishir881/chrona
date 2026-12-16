@@ -194,3 +194,25 @@ after the Stage gate. No micro-step may mix two detectors.
 expected on the stage branch; `main` stays green. The learning notes become the
 human-readable history that `git log` alone cannot provide.
 
+---
+
+## ADR-012 — LK202 infers the time step from the data axis (Stage 1)
+
+**Context.** `horizon` is an integer number of time steps, while the measured
+gap is a duration on a datetime, date, duration, or numeric axis. The caller
+does not declare a frequency, and the playbook's pair 8 expects `horizon=3` on
+hourly rows to mean 3 hours.
+
+**Decision.** Infer the step per scope from the non-missing timestamps of that
+scope's frame axis: the smallest positive distance between consecutive sorted
+distinct values. Ignore zero differences from duplicate timestamps. If a scope
+has no positive spacing, fall back to the whole frame; if still none exists,
+return `UNDETERMINED(missing_context)`. Required gap is
+`step * (horizon + depth)`.
+
+**Consequences.** Hourly and daily axes work without a declared frequency.
+Taking the smallest positive spacing is conservative: an irregular axis yields
+a smaller required gap and fewer `LEAK`s. Mixed frequencies inside one scope are
+approximated by that smallest spacing. A dataset with only one distinct
+timestamp cannot be checked by LK202 and is never silently `CLEAR`.
+

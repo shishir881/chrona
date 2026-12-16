@@ -4,33 +4,29 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 1 — proof core
-**Micro-step:** 05 of 16 — complete (red, expected)
+**Micro-step:** 06 of 16 — complete
 **Branch:** `stage-1/proof-core`
-**Last gate:** not green at step 05 by design: the targeted LK202 benchmark is
-red (`UNDETERMINED`, unknown detector). Last full green gate: step 04, commit
-`dfef70e`.
-**Next turn:** say **next** to run micro-step 06.
+**Last gate:** green at step 06 (`make gate`): 245 tests, coverage 92.56%,
+benchmark recall 1.000, parity 1.000, determinism 1.000.
+**Next turn:** say **next** to run micro-step 07.
 
 ## Resume here
 
-Read `AGENTS.md` and this file, then execute micro-step **06 — LK202 detector +
-unit tests (depth absent ⇒ +0)**:
+Read `AGENTS.md` and this file, then execute micro-step **07 — LK202 torture
+fixtures + docs + benchmark**:
 
-1. Add `src/chrona/detectors/lk202_gap.py`: `requires={"split","time"}`.
-   Required gap = `horizon + depth`, where `depth` comes from
-   `ctx.evidence.get("lookahead_depth", 0)`; if absent, use 0 and record that
-   depth was not measured.
-2. Measured gap = earliest test time minus latest train time per scope. Reuse
-   LK201's scope rule (per-entity when entities overlap, global otherwise); if
-   duplication grows, extract a small shared helper.
-3. `LEAK` only when measured < required, with both numbers and the scope in
-   evidence. Equality is `CLEAR`. Missing/unorderable time ⇒ `UNDETERMINED`.
-4. Register it in `src/chrona/detectors/__init__.py`; add
-   `tests/detectors/test_lk202.py` (leak, control, equality, depth absent/present,
-   scopes, missing split, determinism).
-5. Run `uv run python -m benchmarks.run --filter lk202` and `make gate`; both
-   must be green. Write `docs/learn/06-lk202-detector.md`, update this file,
-   commit, stop.
+1. Add `tests/detectors/test_lk202_torture.py` covering tz-aware timestamps,
+   reversed row order, ten entities with different ranges, NaN in non-time
+   columns, categorical columns, duplicate timestamps, and a one-row test set
+   on both backends. Fixtures are leak/control pairs; the detector should pass
+   without changes, and evidence must stay backend-independent.
+2. Add `docs/detectors/lk202.md` following `docs/detectors/README.md`: claim
+   and scope rules, inferred time-step rule (ADR-012), evidence fields,
+   verdicts, `UNDETERMINED` reasons, `OUT_OF_SCOPE`, worked leak/control
+   example, and limits. Link it from `docs/detectors/README.md`.
+3. Run `uv run python -m benchmarks.run --filter lk202` and `make gate`; both
+   must be green. Write `docs/learn/07-lk202-torture-docs.md`, update this
+   file, commit, stop.
 
 ## Stage map
 
@@ -67,7 +63,7 @@ step list; each row is one turn.
 | 03 | LK201 detector + unit tests | done | this commit | [03](docs/learn/03-lk201-detector.md) |
 | 04 | LK201 torture fixtures + docs + benchmark | done | this commit | [04](docs/learn/04-lk201-torture-docs.md) |
 | 05 | LK202 no-gap leak + gap-h control | done (red) | this commit | [05](docs/learn/05-lk202-red-recipes.md) |
-| 06 | LK202 detector + unit tests (depth absent ⇒ +0) | pending | — | — |
+| 06 | LK202 detector + unit tests (depth absent ⇒ +0) | done | this commit | [06](docs/learn/06-lk202-detector.md) |
 | 07 | LK202 torture fixtures + docs + benchmark | pending | — | — |
 | 08 | Cutoff selection (per-entity quantiles) | pending | — | — |
 | 09 | Output alignment + comparison | pending | — | — |
@@ -137,6 +133,24 @@ step list; each row is one turn.
   1.000; recall 0.000 and determinism 0.000 are the expected red signal.
 - `make lint` and `pytest` (204 passed) are green; no other detector changed.
 
+### 06 — LK202 detector (2026-12-16)
+
+- Added `lk202_gap.py`: required gap is `step * (horizon + depth)`, with depth
+  from the evidence store (0 and `depth_measured=false` when absent). Measured
+  gap is earliest test minus latest train per scope; `LEAK` only when measured
+  < required, equality is `CLEAR`.
+- The time step is inferred from each scope's frame axis as the smallest
+  positive spacing between distinct timestamps, falling back to the whole frame;
+  no positive spacing ⇒ `UNDETERMINED(missing_context)`. Recorded as ADR-012.
+- Extracted shared split validation, scope selection, and JSON helpers into
+  `detectors/_split_common.py`; LK201 now imports them.
+- Added 41 tests in `tests/detectors/test_lk202.py` covering leaks, controls,
+  equality, depth present/absent, scopes, cadence inference, defensive checks,
+  and determinism. Normalised timedeltas before evidence encoding so pandas and
+  polars reports match.
+- `make gate` green: 245 tests, coverage 92.56%, LK202 recall 1.000, parity
+  1.000, determinism 1.000.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -155,8 +169,9 @@ step list; each row is one turn.
 | **Mode** | How a future value is altered: `noise`, `flip`, or `missing`. |
 | **Oracle** | The original `transform_fn` output, cached before perturbation. |
 | **Depth (k)** | Smallest shift such that altering rows from `t+k` changes row `t`. |
-| **Required gap** | `horizon + depth`; LK202 compares it with the measured split gap. |
+| **Required gap** | `step * (horizon + depth)`; LK202 compares it with the measured split gap. |
 | **Measured gap** | Earliest test time minus latest train time, per scope. |
+| **Time step** | Smallest positive spacing between distinct timestamps in a scope, falling back to the whole frame; converts `horizon` steps to a duration. |
 | **Embargo** | The deliberate time separation between train and test; LK202 checks it is at least the required gap. |
 | **Offending pair** | LK201 evidence: the latest train timestamp and the earliest test timestamp that is not later than it. |
 | **Row semantics** | `origin` (feature timestamp) or `target` (label timestamp). |
