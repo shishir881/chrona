@@ -182,7 +182,8 @@ short learning note, a progress update, and its own commit.
 micro-steps. One micro-step is executed per turn: implement only that step, run
 its tests, write `docs/learn/NN-title.md` (~250 words), update `PROGRESS.md`
 and its glossary, commit, and stop until the user says **next**.
-`docs/process.md` is the map and `PROGRESS.md` is the live state.
+`PROGRESS.md` is the single live tracker; `docs/learn/` holds the per-step
+narrative.
 
 A detector may span several micro-commits on the stage branch (red recipes,
 implementation, docs/torture). This relaxes the literal "one detector per

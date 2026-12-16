@@ -1,7 +1,7 @@
 # Progress
 
-Live state for the micro-step workflow. `docs/process.md` explains the loop;
-this file says exactly where we are.
+Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
+file is the single live tracker.
 
 **Stage:** 1 — proof core
 **Micro-step:** 04 of 16 — complete
@@ -12,8 +12,8 @@ LK201 recall 1.000 on both backends)
 
 ## Resume here
 
-Read `docs/process.md`, then execute micro-step **05 — LK202 no-gap leak +
-gap-h control (red)**:
+Read `AGENTS.md` and this file, then execute micro-step **05 — LK202 no-gap leak
++ gap-h control (red)**:
 
 1. Add `benchmarks/recipes/lk202.py` with pair 8: a no-gap split (leak) and a
    control whose gap is at least `horizon`; same frame, only the split boundary
