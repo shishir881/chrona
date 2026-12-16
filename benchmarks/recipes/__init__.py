@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from benchmarks.base import Case
-from benchmarks.recipes import lk000, lk201
+from benchmarks.recipes import lk000, lk201, lk202
 
-ALL_CASES: tuple[Case, ...] = (*lk000.ALL_CASES, *lk201.ALL_CASES)
+ALL_CASES: tuple[Case, ...] = (*lk000.ALL_CASES, *lk201.ALL_CASES, *lk202.ALL_CASES)
 
 __all__ = ["ALL_CASES"]
