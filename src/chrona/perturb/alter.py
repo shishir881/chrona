@@ -1,0 +1,105 @@
+"""Deterministic alteration trials for perturbation probes.
+
+Each cutoff/mode pair produces an altered copy of the frame while the original
+stays untouched. Trials are ordered by cutoff, then by the playbook mode order
+(``noise``, ``flip``, ``missing``), and each gets a deterministic seed derived
+from the caller's base seed and its trial index.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any, Final, Literal, cast
+
+from chrona.backends.frames import Frame
+from chrona.context import FrameLike
+from chrona.perturb.cutoffs import CutoffSpec
+
+AlterMode = Literal["noise", "flip", "missing"]
+DEFAULT_MODES: Final[tuple[AlterMode, ...]] = ("noise", "flip", "missing")
+_VALID_MODES: Final = frozenset(DEFAULT_MODES)
+
+
+@dataclass(frozen=True, slots=True)
+class AlterationTrial:
+    """One altered copy of the frame plus the metadata that produced it."""
+
+    frame: FrameLike
+    cutoff: Any
+    entity: Any
+    quantile: float
+    mode: AlterMode
+    seed: int
+
+
+def _ordered_modes(modes: Sequence[AlterMode]) -> tuple[AlterMode, ...]:
+    selected: set[AlterMode] = set()
+    for mode in modes:
+        if mode not in _VALID_MODES:
+            raise ValueError(f"unknown alteration mode: {mode}")
+        selected.add(mode)
+    return tuple(mode for mode in DEFAULT_MODES if mode in selected)
+
+
+def alter_at_cutoffs(
+    frame: FrameLike,
+    cutoffs: Sequence[CutoffSpec],
+    *,
+    time: str,
+    entity: str | None,
+    columns: Sequence[str],
+    modes: Sequence[AlterMode] = DEFAULT_MODES,
+    seed: int = 0,
+) -> tuple[AlterationTrial, ...]:
+    """Return one altered copy per cutoff and requested mode.
+
+    Modes are validated, deduplicated, and emitted in playbook order regardless
+    of the input sequence. Each trial alters only rows strictly after that
+    cutoff for the cutoff's entity (or globally when its entity is ``None``).
+    The base frame is never mutated. Empty columns, modes, or cutoffs produce
+    no trials; an unknown mode always raises ``ValueError``.
+    """
+
+    ordered_modes = _ordered_modes(modes)
+    column_list = list(columns)
+    cutoff_list = list(cutoffs)
+    if not column_list or not ordered_modes or not cutoff_list:
+        return ()
+
+    trials: list[AlterationTrial] = []
+    trial_index = 0
+    for spec in cutoff_list:
+        cutoff_map = {spec.entity: spec.time}
+        for mode in ordered_modes:
+            trial_seed = seed + trial_index
+            # Frame and ArrayFrame share alter_after; cast for the narrower
+            # concrete self type used by the frame adapter annotation.
+            altered = cast(Frame, frame).alter_after(
+                time,
+                cutoff_map,
+                column_list,
+                mode,
+                trial_seed,
+                entity=entity,
+            )
+            trials.append(
+                AlterationTrial(
+                    frame=altered,
+                    entity=spec.entity,
+                    cutoff=spec.time,
+                    quantile=spec.quantile,
+                    mode=mode,
+                    seed=trial_seed,
+                )
+            )
+            trial_index += 1
+    return tuple(trials)
+
+
+__all__ = [
+    "DEFAULT_MODES",
+    "AlterMode",
+    "AlterationTrial",
+    "alter_at_cutoffs",
+]

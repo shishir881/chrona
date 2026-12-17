@@ -4,31 +4,30 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 1 — proof core
-**Micro-step:** 09 of 16 — complete
+**Micro-step:** 10 of 16 — complete
 **Branch:** `stage-1/proof-core`
-**Last gate:** green at step 09 (`make gate`): 307 tests, coverage 93.33%,
+**Last gate:** green at step 10 (`make gate`): 323 tests, coverage 93.73%,
 benchmark recall 1.000, parity 1.000, determinism 1.000.
-**Next turn:** say **next** to run micro-step 10.
+**Next turn:** say **next** to run micro-step 11.
 
 ## Resume here
 
-Read `AGENTS.md` and this file, then execute micro-step **10 — alteration
-orchestration (noise/flip/missing)**:
+Read `AGENTS.md` and this file, then execute micro-step **11 — budget-aware
+depth search**:
 
-1. Add `src/chrona/perturb/alter.py` with a small orchestration helper that
-   applies `Frame.alter_after` for the requested modes and columns at each
-   cutoff, returning altered copies without mutating the original.
-2. Run modes deterministically in the playbook order (`noise`, `flip`,
-   `missing`), seed each trial from the base seed and trial index, and report
-   the altered frame plus trial metadata (cutoff, entity, quantile, mode,
-   seed). Skip modes with no columns and define invalid mode handling
-   explicitly.
-3. Add unit and pandas/polars parity tests covering all modes, multiple
-   cutoffs/entities, unchanged rows before cutoffs, determinism, seeds, empty
-   columns, and invalid modes.
+1. Add `src/chrona/perturb/depth.py` with a frozen depth result and a
+   budget-aware search helper driven by an injected probe callable, so tests
+   need no sleeps or wall-clock timing.
+2. Search for the smallest positive shift `k` whose alteration changes the
+   target output. Return an exact depth only when the boundary is bracketed;
+   if the probe budget is exhausted first, return the best lower bound with
+   `sampled=True` and never claim an exact `k` (ADR-003).
+3. Validate depth/budget inputs and probe failures explicitly, and preserve
+   deterministic probe ordering and counts. Add unit tests for exact boundaries,
+   immediate depth, budget exhaustion, zero/empty probes, and invalid caps.
 4. Export the helper from `src/chrona/perturb/__init__.py`; run `make gate` and
-   paste the real output. Write `docs/learn/10-alteration.md`, update this file,
-   commit, stop.
+   paste the real output. Write `docs/learn/11-depth-search.md`, update this
+   file, commit, stop.
 
 ## Stage map
 
@@ -69,7 +68,7 @@ step list; each row is one turn.
 | 07 | LK202 torture fixtures + docs + benchmark | done | this commit | [07](docs/learn/07-lk202-torture-docs.md) |
 | 08 | Cutoff selection (per-entity quantiles) | done | this commit | [08](docs/learn/08-cutoff-selection.md) |
 | 09 | Output alignment + comparison | done | this commit | [09](docs/learn/09-comparison.md) |
-| 10 | Alteration orchestration (noise/flip/missing) | pending | — | — |
+| 10 | Alteration orchestration (noise/flip/missing) | done | this commit | [10](docs/learn/10-alteration.md) |
 | 11 | Budget-aware depth search | pending | — | — |
 | 12 | LK101 recipe pairs 1–3 | pending | — | — |
 | 13 | LK101 detector core | pending | — | — |
@@ -195,6 +194,22 @@ step list; each row is one turn.
 - `make gate` green: 307 tests, coverage 93.33%, benchmark recall 1.000,
   parity 1.000, determinism 1.000.
 
+### 10 — Alteration orchestration (2026-12-17)
+
+- Added `perturb/alter.py` with frozen `AlterationTrial`, `AlterMode`,
+  `DEFAULT_MODES`, and `alter_at_cutoffs`.
+- Trials iterate cutoffs in selector order and modes in canonical playbook
+  order (`noise`, `flip`, `missing`), deduplicating requested modes and
+  deriving `seed = base_seed + trial_index`. Each trial calls
+  `Frame.alter_after` on the original frame and records cutoff, entity,
+  quantile, mode, and seed.
+- Empty columns/modes/cutoffs return no trials; unknown modes raise
+  `ValueError` even with empty columns. Added 13 unit and 3 pandas/polars
+  parity tests covering all modes, multiple entities/cutoffs, global cutoffs,
+  seeds, determinism, unchanged prefixes, metadata, arrays, and immutability.
+- `make gate` green: 323 tests, coverage 93.73%, benchmark recall 1.000,
+  parity 1.000, determinism 1.000.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -210,6 +225,7 @@ step list; each row is one turn.
 | **Split** | Row positions for train and test, validated disjoint and in range. |
 | **Alignment** | Aligning two outputs by key columns before comparing values; failure yields `rows_not_alignable`. |
 | **Cutoff** | Per-entity time boundary; only rows strictly after it are altered. |
+| **Alteration trial** | One altered frame copy produced by a cutoff × mode pair, carrying its entity, quantile, mode, and derived seed. |
 | **Perturbation** | Replacing future values to see whether earlier outputs change. |
 | **Mode** | How a future value is altered: `noise`, `flip`, or `missing`. |
 | **Oracle** | The original `transform_fn` output, cached before perturbation. |
