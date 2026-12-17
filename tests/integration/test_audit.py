@@ -17,6 +17,12 @@ import chrona
 from chrona.report import Verdict
 
 
+def identity(data: object) -> object:
+    """Deterministic transform with no look-ahead, for end-to-end controls."""
+
+    return data
+
+
 @pytest.mark.parametrize(
     ("frame", "backend"),
     [
@@ -44,7 +50,14 @@ def test_leak_marker_is_detected(frame: object, backend: str) -> None:
 )
 def test_control_is_clear(frame: object, backend: str) -> None:
     split = chrona.SplitIndices.from_positions(train=range(6), test=range(6, 12))
-    report = chrona.audit(frame, target="y", time="t", entity="entity", split=split)
+    report = chrona.audit(
+        frame,
+        target="y",
+        time="t",
+        entity="entity",
+        split=split,
+        transform_fn=identity,
+    )
     assert report.overall is Verdict.CLEAR
     assert report.scope["backend"] == backend
     assert report.exit_code() == 0
@@ -94,7 +107,13 @@ def test_numpy_input_is_audited() -> None:
     )
     values = np.column_stack([times, np.arange(6, dtype=float)])
     split = chrona.SplitIndices.from_positions(train=range(3), test=range(3, 6))
-    report = chrona.audit(values, target="c1", time="c0", split=split)
+    report = chrona.audit(
+        values,
+        target="c1",
+        time="c0",
+        split=split,
+        transform_fn=identity,
+    )
     assert report.scope["backend"] == "numpy"
     assert report.overall is Verdict.CLEAR
 

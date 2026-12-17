@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from chrona.detectors import lk000_fake as _lk000_fake  # noqa: F401
+from chrona.detectors import lk101_lookahead as _lk101_lookahead  # noqa: F401
 from chrona.detectors import lk201_split_order as _lk201_split_order  # noqa: F401
 from chrona.detectors import lk202_gap as _lk202_gap  # noqa: F401
 from chrona.detectors.registry import all_detectors, get_detector, register

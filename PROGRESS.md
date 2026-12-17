@@ -4,41 +4,34 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 1 — proof core
-**Micro-step:** 12 of 16 — complete (red, expected)
+**Micro-step:** 13 of 16 — complete
 **Branch:** `stage-1/proof-core`
-**Last gate:** not green at step 12 by design: targeted LK101 benchmark is red
-(`UNDETERMINED`, unknown detector). Last full green gate: step 11 (`make gate`):
-347 tests, coverage 93.98%, benchmark recall 1.000, parity 1.000, determinism
-1.000.
-**Next turn:** say **next** to run micro-step 13.
+**Last gate:** green at step 13 (`make gate`): 369 tests, coverage 93.69%,
+benchmark recall 1.000, parity 1.000, determinism 1.000, max_s 1.160.
+**Next turn:** say **next** to run micro-step 14.
 
 ## Resume here
 
-Read `AGENTS.md` and this file, then execute micro-step **13 — LK101 detector
-core**:
+Read `AGENTS.md` and this file, then execute micro-step **14 — LK101 depth
+measurement and evidence store**:
 
-1. Add `src/chrona/detectors/lk101_lookahead.py` registering `LK101`
-   (`requires={"transform_fn", "time"}`, `can_leak=True`) and import it in
-   `src/chrona/detectors/__init__.py`.
-2. Validate context explicitly: missing/non-callable `transform_fn`, missing or
-   non-orderable time, missing entity column when declared, and empty frame
-   return `UNDETERMINED` with the matching `Reason`. Run the original
-   `transform_fn` through `run_deterministic`; map non-determinism, crash, and
-   timeout to `UNDETERMINED` reasons.
-3. Use existing perturb primitives: select per-entity quantile cutoffs (0.3,
-   0.5, 0.8) or global cutoffs when no entity, alter all non-key columns via
-   `alter_at_cutoffs` across the three modes, rerun in isolation within the
-   remaining budget, align outputs by `(entity, time)`, and compare rows at or
-   before each cutoff. Any difference ⇒ `LEAK` with reproducible evidence
-   (first affected timestamp, entity, column, cutoff, mode, trial count);
-   unalignable output ⇒ `UNDETERMINED(rows_not_alignable)`; no differences ⇒
-   `CLEAR`. Do not implement depth measurement yet (step 14).
-4. Add detector unit tests in `tests/detectors/test_lk101.py` for the lead,
-   centered-rolling, and global-mean leaks, their honest controls, per-entity
-   cutoffs, missing transform_fn, and nondeterministic output. Run targeted
-   benchmark (`--filter lk101`), targeted tests, and `make gate`; paste real
-   output. Write `docs/learn/13-lk101-detector.md`, update this file, commit,
-   stop.
+1. In `src/chrona/detectors/lk101_lookahead.py`, after a perturbation proves
+   `LEAK`, measure look-ahead depth with `perturb.depth.measure_depth`. Do not
+   measure depth on `CLEAR` or `UNDETERMINED`.
+2. Build a budget-aware probe that reports whether altering future rows at
+   shift `k` still changes the affected output, reusing the existing alteration
+   and comparison primitives and the remaining `time_budget_s`. Cap guesses
+   with `max_depth` and `max_probes`; map probe exceptions to a deterministic
+   depth failure without discarding the proven `LEAK`.
+3. Store the confirmed depth in the evidence store as `lookahead_depth` for
+   LK202. Record depth evidence on the LEAK finding (`depth_k`, `sampled`,
+   `probes`, and `depth_lower_bound` when sampled); never present a sampled
+   bound as exact.
+4. Add tests for exact depth on lead-shift, centered-window, and global-mean
+   leaks, depth 0 when a leak touches no future shift, sampled/budget-exhausted
+   depth, and evidence-store visibility. Run targeted tests and `make gate`;
+   paste real output. Write `docs/learn/14-lk101-depth.md`, update this file,
+   commit, stop.
 
 ## Stage map
 
@@ -82,7 +75,7 @@ step list; each row is one turn.
 | 10 | Alteration orchestration (noise/flip/missing) | done | this commit | [10](docs/learn/10-alteration.md) |
 | 11 | Budget-aware depth search | done | this commit | [11](docs/learn/11-depth-search.md) |
 | 12 | LK101 recipe pairs 1–3 | done (red) | this commit | [12](docs/learn/12-lk101-recipes.md) |
-| 13 | LK101 detector core | pending | — | — |
+| 13 | LK101 detector core | done | this commit | [13](docs/learn/13-lk101-detector.md) |
 | 14 | LK101 depth measurement + evidence store | pending | — | — |
 | 15 | LK101 torture fixtures, docs, performance cap | pending | — | — |
 | 16 | LK202 × LK101 integration; Stage 1 gate | pending | — | — |
@@ -246,6 +239,25 @@ step list; each row is one turn.
   and determinism 0.000 are the expected red signal.
 - `ruff`, `mypy src`, benchmark-harness tests, and docs tests green.
 
+### 13 — LK101 detector core (2026-12-17)
+
+- Added `lk101_lookahead.py`: context checks return `UNDETERMINED` with the
+  matching `Reason`; the original transform runs through `run_deterministic`;
+  per-entity/global cutoffs drive `alter_at_cutoffs` trials inside the remaining
+  budget; outputs are sliced at or before each cutoff and compared with
+  `compare_outputs`.
+- A difference returns `LEAK` with first timestamp, entity, column, cutoff,
+  quantile, mode, seed, and trial counts. Output contract/alignment failures
+  return `UNDETERMINED(rows_not_alignable)`; crashes, timeouts, and
+  non-determinism map to their own reasons; no differences across all trials
+  return `CLEAR`.
+- Added 22 LK101 tests, including all three recipe leaks and controls,
+  per-entity cutoffs, alignment failures, defensiveness, and determinism.
+  Updated two integration controls to pass an identity transform so default
+  audits exercise LK101 and remain `CLEAR`.
+- `make gate` green: 369 tests, coverage 93.69%, benchmark recall 1.000,
+  parity 1.000, determinism 1.000, max seconds 1.160.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -263,6 +275,7 @@ step list; each row is one turn.
 | **Cutoff** | Per-entity time boundary; only rows strictly after it are altered. |
 | **Alteration trial** | One altered frame copy produced by a cutoff × mode pair, carrying its entity, quantile, mode, and derived seed. |
 | **Perturbation** | Replacing future values to see whether earlier outputs change. |
+| **Affected row** | The first output row at or before a cutoff whose value differs after perturbation; recorded in LK101 evidence. |
 | **Mode** | How a future value is altered: `noise`, `flip`, or `missing`. |
 | **Oracle** | The original `transform_fn` output, cached before perturbation. |
 | **Depth (k)** | Largest shift such that altering rows from `t+k` onward still changes row `t`; the max lead a feature reads. |
