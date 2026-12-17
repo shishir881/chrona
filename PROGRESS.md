@@ -4,29 +4,29 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 1 — proof core
-**Micro-step:** 06 of 16 — complete
+**Micro-step:** 07 of 16 — complete
 **Branch:** `stage-1/proof-core`
-**Last gate:** green at step 06 (`make gate`): 245 tests, coverage 92.56%,
+**Last gate:** green at step 07 (`make gate`): 257 tests, coverage 92.56%,
 benchmark recall 1.000, parity 1.000, determinism 1.000.
-**Next turn:** say **next** to run micro-step 07.
+**Next turn:** say **next** to run micro-step 08.
 
 ## Resume here
 
-Read `AGENTS.md` and this file, then execute micro-step **07 — LK202 torture
-fixtures + docs + benchmark**:
+Read `AGENTS.md` and this file, then execute micro-step **08 — cutoff selection
+(per-entity quantiles)**:
 
-1. Add `tests/detectors/test_lk202_torture.py` covering tz-aware timestamps,
-   reversed row order, ten entities with different ranges, NaN in non-time
-   columns, categorical columns, duplicate timestamps, and a one-row test set
-   on both backends. Fixtures are leak/control pairs; the detector should pass
-   without changes, and evidence must stay backend-independent.
-2. Add `docs/detectors/lk202.md` following `docs/detectors/README.md`: claim
-   and scope rules, inferred time-step rule (ADR-012), evidence fields,
-   verdicts, `UNDETERMINED` reasons, `OUT_OF_SCOPE`, worked leak/control
-   example, and limits. Link it from `docs/detectors/README.md`.
-3. Run `uv run python -m benchmarks.run --filter lk202` and `make gate`; both
-   must be green. Write `docs/learn/07-lk202-torture-docs.md`, update this
-   file, commit, stop.
+1. Add `src/chrona/perturb/cutoffs.py` with a small frozen `CutoffSpec` and a
+   deterministic selector over `Frame.per_entity_cutoff`.
+2. Use quantiles `0.3, 0.5, 0.8` of each entity's **own** sorted time axis when
+   `entity` is set; use global cutoffs when it is not. Never select by global
+   row position. Skip missing timestamps and entities with no valid time axis.
+3. Preserve deterministic order (quantile ascending, entities in first-seen
+   frame order) and define duplicate-cutoff behaviour explicitly. Add unit and
+   pandas/polars parity tests for quantiles, reversed rows, missing times,
+   single-row entities, and repeated calls.
+4. Export the public helper from `src/chrona/perturb/__init__.py`; run
+   `make gate` and paste the real output. Write
+   `docs/learn/08-cutoff-selection.md`, update this file, commit, stop.
 
 ## Stage map
 
@@ -64,7 +64,7 @@ step list; each row is one turn.
 | 04 | LK201 torture fixtures + docs + benchmark | done | this commit | [04](docs/learn/04-lk201-torture-docs.md) |
 | 05 | LK202 no-gap leak + gap-h control | done (red) | this commit | [05](docs/learn/05-lk202-red-recipes.md) |
 | 06 | LK202 detector + unit tests (depth absent ⇒ +0) | done | this commit | [06](docs/learn/06-lk202-detector.md) |
-| 07 | LK202 torture fixtures + docs + benchmark | pending | — | — |
+| 07 | LK202 torture fixtures + docs + benchmark | done | this commit | [07](docs/learn/07-lk202-torture-docs.md) |
 | 08 | Cutoff selection (per-entity quantiles) | pending | — | — |
 | 09 | Output alignment + comparison | pending | — | — |
 | 10 | Alteration orchestration (noise/flip/missing) | pending | — | — |
@@ -149,6 +149,18 @@ step list; each row is one turn.
   and determinism. Normalised timedeltas before evidence encoding so pandas and
   polars reports match.
 - `make gate` green: 245 tests, coverage 92.56%, LK202 recall 1.000, parity
+  1.000, determinism 1.000.
+
+### 07 — LK202 torture fixtures and docs (2026-12-17)
+
+- Added `test_lk202_torture.py` (12 tests): `+05:45` timezone, reversed row
+  order, ten entities with different ranges, NaN plus categorical columns,
+  duplicate timestamps, and a one-row test set, on both backends. All fixtures
+  passed without changing the detector.
+- Added `docs/detectors/lk202.md` and linked it from the detector index: claim,
+  scope rules, inferred time step (ADR-012), depth consumption (ADR-004),
+  evidence fields, `UNDETERMINED`/`OUT_OF_SCOPE`, worked example, and limits.
+- `make gate` green: 257 tests, coverage 92.56%, LK202 recall 1.000, parity
   1.000, determinism 1.000.
 
 ## Glossary

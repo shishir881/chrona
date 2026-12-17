@@ -16,7 +16,7 @@ Each page must state:
 | LK102 | fit order | 2 |
 | LK103 | publication lag | 2 |
 | LK201 | [lk201.md](lk201.md) — temporal order of split | 1 |
-| LK202 | gap / embargo | 1 |
+| LK202 | [lk202.md](lk202.md) — gap / embargo | 1 |
 | LK203 | entity overlap | 2 |
 | LK204 | exact duplicates across split | 2 |
 | LK205 | cross-entity look-ahead | 2 |
