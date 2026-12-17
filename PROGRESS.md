@@ -4,29 +4,31 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 1 — proof core
-**Micro-step:** 07 of 16 — complete
+**Micro-step:** 08 of 16 — complete
 **Branch:** `stage-1/proof-core`
-**Last gate:** green at step 07 (`make gate`): 257 tests, coverage 92.56%,
+**Last gate:** green at step 08 (`make gate`): 273 tests, coverage 92.78%,
 benchmark recall 1.000, parity 1.000, determinism 1.000.
-**Next turn:** say **next** to run micro-step 08.
+**Next turn:** say **next** to run micro-step 09.
 
 ## Resume here
 
-Read `AGENTS.md` and this file, then execute micro-step **08 — cutoff selection
-(per-entity quantiles)**:
+Read `AGENTS.md` and this file, then execute micro-step **09 — output alignment
++ comparison**:
 
-1. Add `src/chrona/perturb/cutoffs.py` with a small frozen `CutoffSpec` and a
-   deterministic selector over `Frame.per_entity_cutoff`.
-2. Use quantiles `0.3, 0.5, 0.8` of each entity's **own** sorted time axis when
-   `entity` is set; use global cutoffs when it is not. Never select by global
-   row position. Skip missing timestamps and entities with no valid time axis.
-3. Preserve deterministic order (quantile ascending, entities in first-seen
-   frame order) and define duplicate-cutoff behaviour explicitly. Add unit and
-   pandas/polars parity tests for quantiles, reversed rows, missing times,
-   single-row entities, and repeated calls.
-4. Export the public helper from `src/chrona/perturb/__init__.py`; run
-   `make gate` and paste the real output. Write
-   `docs/learn/08-cutoff-selection.md`, update this file, commit, stop.
+1. Add `src/chrona/perturb/compare.py` with a frozen comparison result and a
+   helper that aligns two outputs by key columns using `Frame.key_align`, then
+   compares them with `Frame.equal_rows`.
+2. Report `equal`, the first differing row/column, and the number of differing
+   rows. Height mismatch, duplicate keys, missing keys, or non-alignable output
+   must become an explicit unalignable result (`rows_not_alignable`), never a
+   silent `CLEAR`.
+3. Support a column subset and float tolerance; missing equals missing and NaN
+   equals NaN. Add unit and pandas/polars parity tests for reordered rows,
+   changed values, tolerance, missing values, empty column selection, and
+   unalignable outputs.
+4. Export the helper from `src/chrona/perturb/__init__.py`; run `make gate` and
+   paste the real output. Write `docs/learn/09-comparison.md`, update this file,
+   commit, stop.
 
 ## Stage map
 
@@ -65,7 +67,7 @@ step list; each row is one turn.
 | 05 | LK202 no-gap leak + gap-h control | done (red) | this commit | [05](docs/learn/05-lk202-red-recipes.md) |
 | 06 | LK202 detector + unit tests (depth absent ⇒ +0) | done | this commit | [06](docs/learn/06-lk202-detector.md) |
 | 07 | LK202 torture fixtures + docs + benchmark | done | this commit | [07](docs/learn/07-lk202-torture-docs.md) |
-| 08 | Cutoff selection (per-entity quantiles) | pending | — | — |
+| 08 | Cutoff selection (per-entity quantiles) | done | this commit | [08](docs/learn/08-cutoff-selection.md) |
 | 09 | Output alignment + comparison | pending | — | — |
 | 10 | Alteration orchestration (noise/flip/missing) | pending | — | — |
 | 11 | Budget-aware depth search | pending | — | — |
@@ -162,6 +164,20 @@ step list; each row is one turn.
   evidence fields, `UNDETERMINED`/`OUT_OF_SCOPE`, worked example, and limits.
 - `make gate` green: 257 tests, coverage 92.56%, LK202 recall 1.000, parity
   1.000, determinism 1.000.
+
+### 08 — Cutoff selection (2026-12-17)
+
+- Added `perturb/cutoffs.py` with frozen `CutoffSpec`, `DEFAULT_QUANTILES`
+  (`0.3, 0.5, 0.8`), and `select_cutoffs`.
+- Per-entity cutoffs use each entity's own sorted time axis; without an entity
+  the selector uses the global axis. Order is quantile ascending, then
+  first-seen entity. Duplicate `(entity, cutoff)` pairs are collapsed so tiny
+  groups do not repeat identical perturbations.
+- Added 16 unit tests covering quantiles, reversed rows, missing timestamps,
+  single-row entities, custom quantiles, invalid input, determinism, and
+  pandas/polars parity.
+- `make gate` green: 273 tests, coverage 92.78%, benchmark recall 1.000,
+  parity 1.000, determinism 1.000.
 
 ## Glossary
 
