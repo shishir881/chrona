@@ -4,30 +4,30 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 1 — proof core
-**Micro-step:** 08 of 16 — complete
+**Micro-step:** 09 of 16 — complete
 **Branch:** `stage-1/proof-core`
-**Last gate:** green at step 08 (`make gate`): 273 tests, coverage 92.78%,
+**Last gate:** green at step 09 (`make gate`): 307 tests, coverage 93.33%,
 benchmark recall 1.000, parity 1.000, determinism 1.000.
-**Next turn:** say **next** to run micro-step 09.
+**Next turn:** say **next** to run micro-step 10.
 
 ## Resume here
 
-Read `AGENTS.md` and this file, then execute micro-step **09 — output alignment
-+ comparison**:
+Read `AGENTS.md` and this file, then execute micro-step **10 — alteration
+orchestration (noise/flip/missing)**:
 
-1. Add `src/chrona/perturb/compare.py` with a frozen comparison result and a
-   helper that aligns two outputs by key columns using `Frame.key_align`, then
-   compares them with `Frame.equal_rows`.
-2. Report `equal`, the first differing row/column, and the number of differing
-   rows. Height mismatch, duplicate keys, missing keys, or non-alignable output
-   must become an explicit unalignable result (`rows_not_alignable`), never a
-   silent `CLEAR`.
-3. Support a column subset and float tolerance; missing equals missing and NaN
-   equals NaN. Add unit and pandas/polars parity tests for reordered rows,
-   changed values, tolerance, missing values, empty column selection, and
-   unalignable outputs.
+1. Add `src/chrona/perturb/alter.py` with a small orchestration helper that
+   applies `Frame.alter_after` for the requested modes and columns at each
+   cutoff, returning altered copies without mutating the original.
+2. Run modes deterministically in the playbook order (`noise`, `flip`,
+   `missing`), seed each trial from the base seed and trial index, and report
+   the altered frame plus trial metadata (cutoff, entity, quantile, mode,
+   seed). Skip modes with no columns and define invalid mode handling
+   explicitly.
+3. Add unit and pandas/polars parity tests covering all modes, multiple
+   cutoffs/entities, unchanged rows before cutoffs, determinism, seeds, empty
+   columns, and invalid modes.
 4. Export the helper from `src/chrona/perturb/__init__.py`; run `make gate` and
-   paste the real output. Write `docs/learn/09-comparison.md`, update this file,
+   paste the real output. Write `docs/learn/10-alteration.md`, update this file,
    commit, stop.
 
 ## Stage map
@@ -68,7 +68,7 @@ step list; each row is one turn.
 | 06 | LK202 detector + unit tests (depth absent ⇒ +0) | done | this commit | [06](docs/learn/06-lk202-detector.md) |
 | 07 | LK202 torture fixtures + docs + benchmark | done | this commit | [07](docs/learn/07-lk202-torture-docs.md) |
 | 08 | Cutoff selection (per-entity quantiles) | done | this commit | [08](docs/learn/08-cutoff-selection.md) |
-| 09 | Output alignment + comparison | pending | — | — |
+| 09 | Output alignment + comparison | done | this commit | [09](docs/learn/09-comparison.md) |
 | 10 | Alteration orchestration (noise/flip/missing) | pending | — | — |
 | 11 | Budget-aware depth search | pending | — | — |
 | 12 | LK101 recipe pairs 1–3 | pending | — | — |
@@ -179,6 +179,22 @@ step list; each row is one turn.
 - `make gate` green: 273 tests, coverage 92.78%, benchmark recall 1.000,
   parity 1.000, determinism 1.000.
 
+### 09 — Output alignment and comparison (2026-12-17)
+
+- Added `perturb/compare.py` with frozen `ComparisonResult`, `compare_outputs`,
+  default tolerances `1e-9`/`1e-12`, and canonical `Reason.ROWS_NOT_ALIGNABLE`
+  results. The helper coerces pandas/polars/numpy outputs, aligns by keys with
+  `Frame.key_align`, and compares all or selected columns with
+  `Frame.equal_rows`.
+- Strict default schema matching and explicit subset validation prevent silent
+  common-column comparisons; empty selections and missing/NaN values behave as
+  documented.
+- Added 26 unit tests and 8 pandas/polars parity tests covering reordering,
+  changed values, tolerance, missing/NaN, empty selections, schema mismatch,
+  duplicate/missing keys, unsupported outputs, and frozen results.
+- `make gate` green: 307 tests, coverage 93.33%, benchmark recall 1.000,
+  parity 1.000, determinism 1.000.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -192,6 +208,7 @@ step list; each row is one turn.
 | **EvidenceStore** | Shared measurements between detectors (for example LK101 depth). |
 | **Scope** | One entity's time series, or the global series when no entity is given. |
 | **Split** | Row positions for train and test, validated disjoint and in range. |
+| **Alignment** | Aligning two outputs by key columns before comparing values; failure yields `rows_not_alignable`. |
 | **Cutoff** | Per-entity time boundary; only rows strictly after it are altered. |
 | **Perturbation** | Replacing future values to see whether earlier outputs change. |
 | **Mode** | How a future value is altered: `noise`, `flip`, or `missing`. |
