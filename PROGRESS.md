@@ -4,26 +4,41 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 1 — proof core
-**Micro-step:** 11 of 16 — complete
+**Micro-step:** 12 of 16 — complete (red, expected)
 **Branch:** `stage-1/proof-core`
-**Last gate:** green at step 11 (`make gate`): 347 tests, coverage 93.98%,
-benchmark recall 1.000, parity 1.000, determinism 1.000.
-**Next turn:** say **next** to run micro-step 12.
+**Last gate:** not green at step 12 by design: targeted LK101 benchmark is red
+(`UNDETERMINED`, unknown detector). Last full green gate: step 11 (`make gate`):
+347 tests, coverage 93.98%, benchmark recall 1.000, parity 1.000, determinism
+1.000.
+**Next turn:** say **next** to run micro-step 13.
 
 ## Resume here
 
-Read `AGENTS.md` and this file, then execute micro-step **12 — LK101 recipe pairs
-1–3**:
+Read `AGENTS.md` and this file, then execute micro-step **13 — LK101 detector
+core**:
 
-1. Add `benchmarks/recipes/lk101.py` with the leak recipe and honest control
-   for playbook recipe pairs 1–3, differing only in the leaking feature step,
-   and register them in `benchmarks/recipes/__init__.py`.
-2. Run the targeted benchmark (`uv run python -m benchmarks.run --filter
-   lk101`); LK101 is not implemented yet, so each leak case must be visibly red
-   (and controls must not quietly pass as green evidence). Paste the failing
-   case output in the note and say clearly that red is expected.
-3. Write `docs/learn/12-lk101-recipes.md`, update this file, commit only this
-   micro-step, and stop.
+1. Add `src/chrona/detectors/lk101_lookahead.py` registering `LK101`
+   (`requires={"transform_fn", "time"}`, `can_leak=True`) and import it in
+   `src/chrona/detectors/__init__.py`.
+2. Validate context explicitly: missing/non-callable `transform_fn`, missing or
+   non-orderable time, missing entity column when declared, and empty frame
+   return `UNDETERMINED` with the matching `Reason`. Run the original
+   `transform_fn` through `run_deterministic`; map non-determinism, crash, and
+   timeout to `UNDETERMINED` reasons.
+3. Use existing perturb primitives: select per-entity quantile cutoffs (0.3,
+   0.5, 0.8) or global cutoffs when no entity, alter all non-key columns via
+   `alter_at_cutoffs` across the three modes, rerun in isolation within the
+   remaining budget, align outputs by `(entity, time)`, and compare rows at or
+   before each cutoff. Any difference ⇒ `LEAK` with reproducible evidence
+   (first affected timestamp, entity, column, cutoff, mode, trial count);
+   unalignable output ⇒ `UNDETERMINED(rows_not_alignable)`; no differences ⇒
+   `CLEAR`. Do not implement depth measurement yet (step 14).
+4. Add detector unit tests in `tests/detectors/test_lk101.py` for the lead,
+   centered-rolling, and global-mean leaks, their honest controls, per-entity
+   cutoffs, missing transform_fn, and nondeterministic output. Run targeted
+   benchmark (`--filter lk101`), targeted tests, and `make gate`; paste real
+   output. Write `docs/learn/13-lk101-detector.md`, update this file, commit,
+   stop.
 
 ## Stage map
 
@@ -66,7 +81,7 @@ step list; each row is one turn.
 | 09 | Output alignment + comparison | done | this commit | [09](docs/learn/09-comparison.md) |
 | 10 | Alteration orchestration (noise/flip/missing) | done | this commit | [10](docs/learn/10-alteration.md) |
 | 11 | Budget-aware depth search | done | this commit | [11](docs/learn/11-depth-search.md) |
-| 12 | LK101 recipe pairs 1–3 | pending | — | — |
+| 12 | LK101 recipe pairs 1–3 | done (red) | this commit | [12](docs/learn/12-lk101-recipes.md) |
 | 13 | LK101 detector core | pending | — | — |
 | 14 | LK101 depth measurement + evidence store | pending | — | — |
 | 15 | LK101 torture fixtures, docs, performance cap | pending | — | — |
@@ -219,6 +234,18 @@ step list; each row is one turn.
 - `make gate` green: 347 tests, coverage 93.98%, benchmark recall 1.000,
   parity 1.000, determinism 1.000.
 
+### 12 — LK101 red recipes (2026-12-17)
+
+- Added `benchmarks/recipes/lk101.py`: three leak/control pairs on the same
+  24-row hourly frame, spanning `shift(-1)` vs `shift(1)`, centered vs trailing
+  rolling means, and whole-series vs causal expanding means. Shared top-level
+  Narwhals transforms return keys plus `feature` on both backends.
+- Registered all six cases in `benchmarks/recipes/__init__.py`.
+- Targeted run is red as intended: all six cases are `UNDETERMINED` because
+  `LK101` is not registered (`unknown detector code(s): LK101`). Recall 0.000
+  and determinism 0.000 are the expected red signal.
+- `ruff`, `mypy src`, benchmark-harness tests, and docs tests green.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -248,5 +275,6 @@ step list; each row is one turn.
 | **Row semantics** | `origin` (feature timestamp) or `target` (label timestamp). |
 | **Goal** | `future_time` (same entities) or `new_entities` (holdout entities). |
 | **Red / green** | Expected failing / passing state of the targeted benchmark. |
+| **Recipe pair** | A leak case and its honest control using the same data and differing only in the leaking step. |
 | **Torture fixture** | An awkward but in-scope input that must not change the verdict or crash the detector. |
 | **Micro-step** | One small committed change with tests, a note, and a progress row. |

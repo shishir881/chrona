@@ -1,0 +1,132 @@
+"""LK101 recipes: playbook pairs 1-3, look-ahead in feature code.
+
+Each pair runs the same input frame. The leak's feature reads rows after its
+timestamps; the control computes the same kind of feature from the current and
+past rows only.
+
+- pair 1: ``shift(-1)`` lead vs ``shift(1)`` lag;
+- pair 2: centered rolling mean vs trailing rolling mean;
+- pair 3: whole-series mean vs causal expanding mean.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import narwhals as nw
+
+from benchmarks.base import Case, CaseInputs, synth_frame
+from chrona.report import Verdict
+
+ROWS = 24
+
+
+def _select_feature(data: Any, feature: nw.Expr) -> Any:
+    frame = nw.from_native(data)
+    return frame.select("entity", "t", feature.alias("feature")).to_native()
+
+
+def lead_shift(data: Any) -> Any:
+    """Leak: row t reads x from row t+1."""
+
+    return _select_feature(data, nw.col("x").shift(-1))
+
+
+def lag_shift(data: Any) -> Any:
+    """Control: row t reads x from row t-1 only."""
+
+    return _select_feature(data, nw.col("x").shift(1))
+
+
+def centered_rolling(data: Any) -> Any:
+    """Leak: a centered window reads future x values."""
+
+    return _select_feature(
+        data,
+        nw.col("x").rolling_mean(window_size=5, min_samples=1, center=True),
+    )
+
+
+def trailing_rolling(data: Any) -> Any:
+    """Control: a trailing window reads current and past x only."""
+
+    return _select_feature(
+        data,
+        nw.col("x").rolling_mean(window_size=5, min_samples=1, center=False),
+    )
+
+
+def global_mean(data: Any) -> Any:
+    """Leak: the mean is computed over the whole series, including the future."""
+
+    x = nw.col("x")
+    return _select_feature(data, x - x.mean())
+
+
+def causal_mean(data: Any) -> Any:
+    """Control: the expanding mean uses only current and earlier rows."""
+
+    x = nw.col("x")
+    return _select_feature(data, x - x.cum_sum() / x.cum_count())
+
+
+def _build(*, case_id: str, leak: bool, transform_fn: Any) -> Case:
+    def build(seed: int, backend: str) -> CaseInputs:
+        del seed
+        return CaseInputs(
+            data=synth_frame(backend, rows=ROWS, entities=("A",)),
+            kwargs={
+                "target": "y",
+                "time": "t",
+                "entity": "entity",
+                "transform_fn": transform_fn,
+            },
+        )
+
+    return Case(
+        id=case_id,
+        detector="LK101",
+        kind="leak" if leak else "control",
+        expected=Verdict.LEAK if leak else Verdict.CLEAR,
+        build=build,
+    )
+
+
+SHIFT_LEAK = _build(
+    case_id="lk101-shift-neg1-leak",
+    leak=True,
+    transform_fn=lead_shift,
+)
+SHIFT_CONTROL = _build(
+    case_id="lk101-shift-pos1-control",
+    leak=False,
+    transform_fn=lag_shift,
+)
+ROLLING_LEAK = _build(
+    case_id="lk101-centered-rolling-leak",
+    leak=True,
+    transform_fn=centered_rolling,
+)
+ROLLING_CONTROL = _build(
+    case_id="lk101-trailing-rolling-control",
+    leak=False,
+    transform_fn=trailing_rolling,
+)
+GLOBAL_MEAN_LEAK = _build(
+    case_id="lk101-global-mean-leak",
+    leak=True,
+    transform_fn=global_mean,
+)
+GLOBAL_MEAN_CONTROL = _build(
+    case_id="lk101-causal-mean-control",
+    leak=False,
+    transform_fn=causal_mean,
+)
+ALL_CASES = (
+    SHIFT_LEAK,
+    SHIFT_CONTROL,
+    ROLLING_LEAK,
+    ROLLING_CONTROL,
+    GLOBAL_MEAN_LEAK,
+    GLOBAL_MEAN_CONTROL,
+)
