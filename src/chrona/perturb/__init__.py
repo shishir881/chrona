@@ -1,7 +1,7 @@
 """Perturbation engine (Stage 1).
 
-The isolation runner, cutoff selection, alteration trials, and output
-comparison are available. Depth search lands with LK101 later in Stage 1.
+The isolation runner, cutoff selection, alteration trials, output comparison,
+and budget-aware depth search are available for LK101.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from chrona.perturb.compare import (
     compare_outputs,
 )
 from chrona.perturb.cutoffs import DEFAULT_QUANTILES, CutoffSpec, select_cutoffs
+from chrona.perturb.depth import DepthProbeError, DepthResult, measure_depth
 from chrona.perturb.runner import RunResult, run_deterministic, run_once
 
 __all__ = [
@@ -30,9 +31,12 @@ __all__ = [
     "AlterationTrial",
     "ComparisonResult",
     "CutoffSpec",
+    "DepthProbeError",
+    "DepthResult",
     "RunResult",
     "alter_at_cutoffs",
     "compare_outputs",
+    "measure_depth",
     "run_deterministic",
     "run_once",
     "select_cutoffs",

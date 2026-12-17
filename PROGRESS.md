@@ -4,30 +4,26 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 1 — proof core
-**Micro-step:** 10 of 16 — complete
+**Micro-step:** 11 of 16 — complete
 **Branch:** `stage-1/proof-core`
-**Last gate:** green at step 10 (`make gate`): 323 tests, coverage 93.73%,
+**Last gate:** green at step 11 (`make gate`): 347 tests, coverage 93.98%,
 benchmark recall 1.000, parity 1.000, determinism 1.000.
-**Next turn:** say **next** to run micro-step 11.
+**Next turn:** say **next** to run micro-step 12.
 
 ## Resume here
 
-Read `AGENTS.md` and this file, then execute micro-step **11 — budget-aware
-depth search**:
+Read `AGENTS.md` and this file, then execute micro-step **12 — LK101 recipe pairs
+1–3**:
 
-1. Add `src/chrona/perturb/depth.py` with a frozen depth result and a
-   budget-aware search helper driven by an injected probe callable, so tests
-   need no sleeps or wall-clock timing.
-2. Search for the smallest positive shift `k` whose alteration changes the
-   target output. Return an exact depth only when the boundary is bracketed;
-   if the probe budget is exhausted first, return the best lower bound with
-   `sampled=True` and never claim an exact `k` (ADR-003).
-3. Validate depth/budget inputs and probe failures explicitly, and preserve
-   deterministic probe ordering and counts. Add unit tests for exact boundaries,
-   immediate depth, budget exhaustion, zero/empty probes, and invalid caps.
-4. Export the helper from `src/chrona/perturb/__init__.py`; run `make gate` and
-   paste the real output. Write `docs/learn/11-depth-search.md`, update this
-   file, commit, stop.
+1. Add `benchmarks/recipes/lk101.py` with the leak recipe and honest control
+   for playbook recipe pairs 1–3, differing only in the leaking feature step,
+   and register them in `benchmarks/recipes/__init__.py`.
+2. Run the targeted benchmark (`uv run python -m benchmarks.run --filter
+   lk101`); LK101 is not implemented yet, so each leak case must be visibly red
+   (and controls must not quietly pass as green evidence). Paste the failing
+   case output in the note and say clearly that red is expected.
+3. Write `docs/learn/12-lk101-recipes.md`, update this file, commit only this
+   micro-step, and stop.
 
 ## Stage map
 
@@ -69,7 +65,7 @@ step list; each row is one turn.
 | 08 | Cutoff selection (per-entity quantiles) | done | this commit | [08](docs/learn/08-cutoff-selection.md) |
 | 09 | Output alignment + comparison | done | this commit | [09](docs/learn/09-comparison.md) |
 | 10 | Alteration orchestration (noise/flip/missing) | done | this commit | [10](docs/learn/10-alteration.md) |
-| 11 | Budget-aware depth search | pending | — | — |
+| 11 | Budget-aware depth search | done | this commit | [11](docs/learn/11-depth-search.md) |
 | 12 | LK101 recipe pairs 1–3 | pending | — | — |
 | 13 | LK101 detector core | pending | — | — |
 | 14 | LK101 depth measurement + evidence store | pending | — | — |
@@ -210,6 +206,19 @@ step list; each row is one turn.
 - `make gate` green: 323 tests, coverage 93.73%, benchmark recall 1.000,
   parity 1.000, determinism 1.000.
 
+### 11 — Budget-aware depth search (2026-12-17)
+
+- Added `perturb/depth.py` with frozen `DepthResult`, `DepthProbeError`, and
+  `measure_depth`. A monotone `probe(k)` reports whether altering rows from
+  shift `k` onward still changes the target; the exact depth is the largest
+  true shift, found with exponential search and then binary search.
+- `max_depth` and `max_probes` are validated; probe exceptions and non-boolean
+  returns become `DepthProbeError`. Budget exhaustion or reaching `max_depth`
+  returns the confirmed lower bound with `sampled=True`; zero probes returns
+  depth 0 sampled with no calls. Added 24 unit tests.
+- `make gate` green: 347 tests, coverage 93.98%, benchmark recall 1.000,
+  parity 1.000, determinism 1.000.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -229,7 +238,8 @@ step list; each row is one turn.
 | **Perturbation** | Replacing future values to see whether earlier outputs change. |
 | **Mode** | How a future value is altered: `noise`, `flip`, or `missing`. |
 | **Oracle** | The original `transform_fn` output, cached before perturbation. |
-| **Depth (k)** | Smallest shift such that altering rows from `t+k` changes row `t`. |
+| **Depth (k)** | Largest shift such that altering rows from `t+k` onward still changes row `t`; the max lead a feature reads. |
+| **Sampled depth** | A confirmed depth lower bound when the probe budget ends before an exact boundary is bracketed; tagged `sampled=True`. |
 | **Required gap** | `step * (horizon + depth)`; LK202 compares it with the measured split gap. |
 | **Measured gap** | Earliest test time minus latest train time, per scope. |
 | **Time step** | Smallest positive spacing between distinct timestamps in a scope, falling back to the whole frame; converts `horizon` steps to a duration. |
