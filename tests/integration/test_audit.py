@@ -6,6 +6,8 @@ from datetime import datetime, timedelta
 
 import numpy as np
 import pytest
+from benchmarks.recipes.lk101 import lag_shift, lead_shift
+from benchmarks.recipes.lk202 import CONTROL
 from tests.conftest import (
     pandas_frame,
     pandas_marker_frame,
@@ -151,3 +153,49 @@ def test_evidence_measurements_are_exposed(monkeypatch: pytest.MonkeyPatch) -> N
     report = chrona.audit(pandas_frame(), target="y", time="t")
     assert report.scope["lookahead_depth"] == 3
     assert report.scope["depth_measured"] is True
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+def test_measured_lookahead_depth_increases_required_gap(backend: str) -> None:
+    inputs = CONTROL.build(0, backend)
+    kwargs = inputs.kwargs
+
+    gap_only = chrona.audit(inputs.data, **kwargs, detectors=["LK202"])
+    assert gap_only.overall is Verdict.CLEAR
+    assert gap_only.scope["depth_measured"] is False
+    assert gap_only.findings[0].code == "LK202"
+    assert "assumed 0" in (gap_only.findings[0].message or "")
+
+    # Default dispatch must run the depth producer before its consumer.
+    report = chrona.audit(inputs.data, **kwargs, transform_fn=lead_shift)
+    assert report.scope["detectors_run"] == ["LK000", "LK101", "LK201", "LK202"]
+    assert report.scope["depth_measured"] is True
+    assert report.scope["lookahead_depth"] == 1
+    findings = {finding.code: finding for finding in report.findings}
+    assert findings["LK201"].verdict is Verdict.CLEAR
+    lookahead = findings["LK101"]
+    assert lookahead.verdict is Verdict.LEAK
+    assert lookahead.evidence is not None
+    assert lookahead.evidence.details["depth_k"] == 1
+    assert lookahead.evidence.details["depth_sampled"] is False
+
+    gap = findings["LK202"]
+    assert gap.verdict is Verdict.LEAK
+    assert gap.evidence is not None
+    assert gap.evidence.kind == "split_gap"
+    assert gap.evidence.details["depth_measured"] is True
+    assert gap.evidence.details["depth"] == 1
+    assert gap.evidence.details["horizon"] == 3
+    assert gap.evidence.details["required_steps"] == 4
+    assert gap.evidence.details["step"] == "1:00:00"
+    assert gap.evidence.details["measured_gap"] == "3:00:00"
+    assert gap.evidence.details["required_gap"] == "4:00:00"
+    assert gap.evidence.details["train_time"] == "2024-01-01T11:00:00"
+    assert gap.evidence.details["test_time"] == "2024-01-01T14:00:00"
+    repeated = chrona.audit(inputs.data, **kwargs, transform_fn=lead_shift)
+    assert report.to_json() == repeated.to_json()
+
+    control = chrona.audit(inputs.data, **kwargs, transform_fn=lag_shift)
+    assert control.overall is Verdict.CLEAR
+    assert control.scope["depth_measured"] is False
+    assert all(finding.verdict is Verdict.CLEAR for finding in control.findings)
