@@ -216,3 +216,24 @@ a smaller required gap and fewer `LEAK`s. Mixed frequencies inside one scope are
 approximated by that smallest spacing. A dataset with only one distinct
 timestamp cannot be checked by LK202 and is never silently `CLEAR`.
 
+
+---
+
+## ADR-013 — Stage 1 hardening before LK102 implementation
+
+**Context.** Section 11 of the revised build playbook identifies three silent
+correctness defects and verification gaps after Stage 1. The initial LK102
+recipe commit (`e825daa`) already exists on the Stage 2 branch.
+
+**Decision.** Perform H1–H8 on `stage-1/hardening`, based on the completed
+Stage 1 branch. Keep the red LK102 recipe commit on `stage-2/declared-context`
+and integrate the verified hardening changes into Stage 2 after H8. Use the
+existing root `PROGRESS.md` and learning-note template. H1 establishes the
+six expected regression failures before any fixes. H2–H4 resolve the three
+failures in dependency order. Review proof depth assumptions, including
+witness coverage and monotonicity, during H4 and qualify incomplete results.
+The full gate is expected to remain red until all regressions are resolved.
+
+**Consequences.** Stage 1 can be reverified without the deliberately failing
+Stage 2 recipe. The prior commit remains available. No gate thresholds or
+existing honest controls are weakened.

@@ -3,32 +3,31 @@
 Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
-**Stage:** 1 — proof core
-**Micro-step:** 16 of 16 — complete
-**Branch:** `stage-1/proof-core`
+**Stage:** 1 — hardening
+**Micro-step:** H1 — complete (red expected)
+**Branch:** `stage-1/hardening`
 **Last gate:** green at step 16 (`make gate`): 386 tests, coverage 92.80%,
 benchmark recall 1.000, parity 1.000, determinism 1.000, max_s 2.031.
 Dedicated 20k × 50: pandas 19.701 s, polars 16.193 s.
-**Next turn:** say **next** to begin Stage 2, micro-step 17.
+**Next turn:** say **next** for H2.
 
 ## Resume here
 
-Read `AGENTS.md` and this file, then begin Stage 2 on a new stage branch.
-Execute micro-step **17 — LK102 red recipes** only. Define the initial
-train-only fitted scaler control and all-data fitted scaler leak using the same
-split and input, register the cases, and run the targeted benchmark to record
-the expected unknown-detector failure. Plan subsequent LK102 implementation and
-torture/doc steps in this tracker before undertaking them. Follow the LK102
-three-way comparison rule in the plan and ADR-011. Write the note, commit and
-stop.
+The revised Chrona Agent build playbook (section 11, pages 31–34) requires
+Stage 1 hardening before LK102. Execute H2 only: declare detector dependencies
+and order selected detectors so LK101 runs before LK202 regardless of the
+caller-supplied order. Check the H2 regression on both backends. The H3 and H4
+regressions intentionally remain red until their respective steps.
+The Stage 2 recipe commit `e825daa` remains on `stage-2/declared-context`.
+After H8, integrate this branch into Stage 2 and resume micro-step 18.
 
 ## Stage map
 
 | Stage | Scope | Gate 1/2/3 | Status |
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
-| 1 | LK101, LK201, LK202 | green (registered recipes) | complete |
-| 2 | LK102, LK103, LK203, LK204, LK205 | not run | not started |
+| 1 | LK101, LK201, LK202 | initial gate green; hardening pending | in progress |
+| 2 | LK102, LK103, LK203, LK204, LK205 | LK102 recipes red | paused |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -69,11 +68,32 @@ step list; each row is one turn.
 | 15 | LK101 torture fixtures, docs, performance cap | done | this commit | [15](docs/learn/15-lk101-torture-docs.md) |
 | 16 | LK202 × LK101 integration; Stage 1 gate | done | this commit | [16](docs/learn/16-stage-1-gate.md) |
 
+## Stage 1 hardening micro-steps
+
+| # | Micro-step | State | Commit | Note |
+|---|---|---|---|---|
+| H1 | Regression tests for three correctness bugs on both backends | done (red) | this commit | [H1](docs/learn/H1-stage-1-regressions.md) |
+| H2 | Dependency-ordered detector execution | pending | — | — |
+| H3 | LK101 output keys and nonempty comparison, n_compared | pending | — | — |
+| H4 | Panel depth maximum, incomplete depth and LK202 semantics | pending | — | — |
+| H5 | Reproduce triggering altered trial before LEAK | pending | — | — |
+| H6 | Retire LK000 from product dispatch | pending | — | — |
+| H7 | Full regime grid, seeds, observation count and minimum | pending | — | — |
+| H8 | Gate, clean-install and nightly verification, CI performance timing (flag >25 s), Gate 1 report v2 | pending | — | — |
+
+H4 also qualifies horizon-only CLEAR when LK101 did not run. Review the
+monotonicity and witness coverage assumptions in depth search during H4;
+report incomplete depth conservatively whenever an exact maximum cannot be
+established. H7 retains all existing thresholds and controls. H8 records any
+unverified external CI evidence.
+
 ## Stage 2 micro-steps
 
 | # | Micro-step | State | Commit | Note |
 |---|---|---|---|---|
-| 17 | LK102 red recipes: train-only and all-data fit | pending | — | — |
+| 17 | LK102 red recipes: train-only and all-data fit | done (red, Stage 2 branch) | e825daa | Stage 2 branch |
+| 18 | LK102 isolated three-way comparison and core tests | paused | — | — |
+| 19 | LK102 torture fixtures, first differing step evidence, docs and benchmark | pending | — | — |
 
 ## Outstanding release work
 
@@ -313,6 +333,14 @@ step list; each row is one turn.
   undetermined 0.000, parity 1.000, determinism 1.000, max_s 2.031.
 - Stage 1 micro-step sequence complete; Stage 2 starts with LK102 red recipes.
 
+### H1 — Stage 1 correctness regressions (2026-12-18)
+
+- Reviewed the revised playbook and reproduced every specified correctness
+  bug on pandas and polars. Six failures in 8.46 s, expected red.
+- Shifted output keys yield CLEAR; reversed dispatch yields LK202 CLEAR;
+  mixed-depth panel reports depth 1 and LK202 CLEAR instead of depth 3 and LEAK.
+- Added H1–H8 to the tracker and recorded the branch decision in ADR-013.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -349,3 +377,4 @@ step list; each row is one turn.
 | **Performance cap** | Dedicated uninstrumented 20k × 50 LK101 audit, all nine trials completed in less than 30 s per backend. |
 | **Integration check** | A public audit proving the actual LK101 measurement changes LK202’s required gap and finding. |
 | **Micro-step** | One small committed change with tests, a note, and a progress row. |
+| **Vacuous CLEAR** | A CLEAR verdict reached without comparing any relevant rows. |
