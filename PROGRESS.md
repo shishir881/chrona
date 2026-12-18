@@ -3,24 +3,23 @@
 Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
-**Stage:** 1 — proof core
-**Micro-step:** 16 of 16 — complete
-**Branch:** `stage-1/proof-core`
+**Stage:** 2 — declared-context detectors
+**Micro-step:** 17 — complete (red expected)
+**Branch:** `stage-2/declared-context`
 **Last gate:** green at step 16 (`make gate`): 386 tests, coverage 92.80%,
 benchmark recall 1.000, parity 1.000, determinism 1.000, max_s 2.031.
 Dedicated 20k × 50: pandas 19.701 s, polars 16.193 s.
-**Next turn:** say **next** to begin Stage 2, micro-step 17.
+**Next turn:** say **next** for micro-step 18.
 
 ## Resume here
 
-Read `AGENTS.md` and this file, then begin Stage 2 on a new stage branch.
-Execute micro-step **17 — LK102 red recipes** only. Define the initial
-train-only fitted scaler control and all-data fitted scaler leak using the same
-split and input, register the cases, and run the targeted benchmark to record
-the expected unknown-detector failure. Plan subsequent LK102 implementation and
-torture/doc steps in this tracker before undertaking them. Follow the LK102
-three-way comparison rule in the plan and ADR-011. Write the note, commit and
-stop.
+Read `AGENTS.md` and this file, then execute micro-step **18 — LK102 detector
+core** only. Compare the actually fitted pipeline's output against isolated
+train-only and train+test clone/refits. Identical references or a match to the
+train-only reference yield CLEAR; a match only to the all-data reference yields
+LEAK with reproducible evidence; neither yields UNDETERMINED with a reason.
+Test all branches and isolation failures, run the gate, write the note, commit
+and stop.
 
 ## Stage map
 
@@ -28,7 +27,7 @@ stop.
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | green (registered recipes) | complete |
-| 2 | LK102, LK103, LK203, LK204, LK205 | not run | not started |
+| 2 | LK102, LK103, LK203, LK204, LK205 | red (LK102 recipes) | in progress |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -73,7 +72,9 @@ step list; each row is one turn.
 
 | # | Micro-step | State | Commit | Note |
 |---|---|---|---|---|
-| 17 | LK102 red recipes: train-only and all-data fit | pending | — | — |
+| 17 | LK102 red recipes: train-only and all-data fit | done (red) | this commit | [17](docs/learn/17-lk102-red-recipes.md) |
+| 18 | LK102 isolated three-way comparison and core tests | pending | — | — |
+| 19 | LK102 torture fixtures, first differing step evidence, docs and benchmark | pending | — | — |
 
 ## Outstanding release work
 
@@ -313,6 +314,16 @@ step list; each row is one turn.
   undetermined 0.000, parity 1.000, determinism 1.000, max_s 2.031.
 - Stage 1 micro-step sequence complete; Stage 2 starts with LK102 red recipes.
 
+### 17 — LK102 red recipes (2026-12-18)
+
+- Created the Stage 2 branch and registered the initial scaler leak/control
+  pair. Both use the same 24 rows and chronological 12/12 split, with fitted
+  scaler means 11.5 (all-data) and 5.5 (train-only) on both backends.
+- Targeted benchmark is red as expected: all four observations fail on
+  `unknown detector code(s): LK102`. Recall 0.000, undetermined 1.000,
+  determinism 0.000, parity 1.000, false alarms 0.
+- Planned the LK102 detector and torture/doc steps before implementation.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -349,3 +360,4 @@ step list; each row is one turn.
 | **Performance cap** | Dedicated uninstrumented 20k × 50 LK101 audit, all nine trials completed in less than 30 s per backend. |
 | **Integration check** | A public audit proving the actual LK101 measurement changes LK202’s required gap and finding. |
 | **Micro-step** | One small committed change with tests, a note, and a progress row. |
+| **Fit-order reference** | Output of a cloned pipeline refitted on train-only or train+test rows, compared with the actually fitted pipeline output by LK102. |
