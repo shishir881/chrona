@@ -239,14 +239,20 @@ class Frame:
         if not mask.any():
             return Frame._from_wrapped(self._df)
         altered: dict[str, list[Any]] = {}
+        schema = self.schema()
         for column in columns:
-            if column not in self.columns():
+            if column not in schema:
                 continue
             values = self.column(column)
-            kind = self.schema().get(column, "other")
-            observed = unique_in_order([value for value in values if not is_missing(value)])
+            kind = schema[column]
+            observed = (
+                unique_in_order([value for value in values if not is_missing(value)])
+                if mode != "missing"
+                and kind not in {"numeric", "bool", "datetime", "date", "duration"}
+                else []
+            )
             scale = 1.0
-            if kind == "numeric":
+            if kind == "numeric" and mode == "noise":
                 numeric = [float(value) for value in values if not is_missing(value)]
                 if numeric:
                     scale = float(np.std(numeric)) or 1.0
@@ -294,11 +300,13 @@ class Frame:
     def key_align(self, other: Frame, keys: list[str]) -> tuple[Frame, Frame]:
         if self.height() != other.height():
             raise AlignmentError(f"row counts differ: {self.height()} != {other.height()}")
+        left_columns = [self.column(key) for key in keys]
+        right_columns = [other.column(key) for key in keys]
         left_keys = [
-            tuple(freeze(self.column(key)[i]) for key in keys) for i in range(self.height())
+            tuple(freeze(column[i]) for column in left_columns) for i in range(self.height())
         ]
         right_keys = [
-            tuple(freeze(other.column(key)[i]) for key in keys) for i in range(other.height())
+            tuple(freeze(column[i]) for column in right_columns) for i in range(other.height())
         ]
         if len(set(left_keys)) != len(left_keys):
             raise AlignmentError("duplicate keys in the original frame")

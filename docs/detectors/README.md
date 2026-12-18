@@ -12,7 +12,7 @@ Each page must state:
 | Code | Page | Stage |
 |---|---|---|
 | LK000 | `lk000.md` (fake pipeline check) | 0 |
-| LK101 | look-ahead in feature code | 1 |
+| LK101 | [lk101.md](lk101.md) — look-ahead in feature code | 1 |
 | LK102 | fit order | 2 |
 | LK103 | publication lag | 2 |
 | LK201 | [lk201.md](lk201.md) — temporal order of split | 1 |

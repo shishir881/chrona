@@ -4,31 +4,22 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 1 — proof core
-**Micro-step:** 14 of 16 — complete
+**Micro-step:** 15 of 16 — complete
 **Branch:** `stage-1/proof-core`
-**Last gate:** green at step 14 (`make gate`): 372 tests, coverage 92.71%,
-benchmark recall 1.000, parity 1.000, determinism 1.000, max_s 2.013.
-**Next turn:** say **next** to run micro-step 15.
+**Last gate:** green at step 15 (`make gate`): 384 tests, coverage 92.80%,
+benchmark recall 1.000, parity 1.000, determinism 1.000, max_s 1.187.
+Dedicated 20k × 50: pandas 9.616 s, polars 7.509 s.
+**Next turn:** say **next** to run micro-step 16.
 
 ## Resume here
 
-Read `AGENTS.md` and this file, then execute micro-step **15 — LK101 torture
-fixtures, docs, performance cap**:
-
-1. Add `tests/detectors/test_lk101_torture.py` with leak/control pairs that
-   stress the detector without changing its verdict: timezone-aware and
-   unsorted timestamps, multiple entities with different ranges, duplicate
-   timestamps, missing/non-time columns, NaN/categorical columns, and a
-   one-row-per-entity panel, on both pandas and polars.
-2. Add `docs/detectors/lk101.md` and link it from `docs/detectors/README.md`:
-   claim, cutoff and trial order, depth measurement, evidence fields, verdicts,
-   `UNDETERMINED` reasons, `OUT_OF_SCOPE` contract-gate cases, worked example,
-   and limits. Document the depth semantics and sampled lower bound.
-3. Add the performance cap check for the playbook's 20k × 50 audited frame with
-   a fast `transform_fn` (< 30 s), and keep the benchmark gate thresholds
-   unchanged. Run targeted LK101 tests, the benchmark, and `make gate`; paste
-   real output. Write `docs/learn/15-lk101-torture-docs.md`, update this file,
-   commit, stop.
+Read `AGENTS.md` and this file, then execute micro-step **16 — LK202 × LK101
+integration; Stage 1 gate**. Exercise the public audit path with a split whose
+gap equals the horizon alone but falls short when LK101's measured depth is
+included. Assert detector order, transferred depth, and LK202's own verdict and
+gap evidence on both backends. Run the targeted integration tests, benchmark,
+and Stage 1 gate, recording actual coverage of the benchmark regimes. Write the
+learning note, update this tracker, commit and stop.
 
 ## Stage map
 
@@ -74,7 +65,7 @@ step list; each row is one turn.
 | 12 | LK101 recipe pairs 1–3 | done (red) | this commit | [12](docs/learn/12-lk101-recipes.md) |
 | 13 | LK101 detector core | done | this commit | [13](docs/learn/13-lk101-detector.md) |
 | 14 | LK101 depth measurement + evidence store | done | this commit | [14](docs/learn/14-lk101-depth.md) |
-| 15 | LK101 torture fixtures, docs, performance cap | pending | — | — |
+| 15 | LK101 torture fixtures, docs, performance cap | done | this commit | [15](docs/learn/15-lk101-torture-docs.md) |
 | 16 | LK202 × LK101 integration; Stage 1 gate | pending | — | — |
 
 ## Log
@@ -274,6 +265,22 @@ step list; each row is one turn.
 - `make gate` green: 372 tests, coverage 92.71%, benchmark recall 1.000,
   parity 1.000, determinism 1.000, max seconds 2.013.
 
+### 15 — LK101 torture fixtures, docs and performance (2026-12-18)
+
+- Added 12 fixtures on pandas and polars covering awkward time axes, entity
+  ranges, categoricals, NaN, duplicate keys, invalid time and singleton panels.
+- Added the LK101 detector page and index link.
+- Discovered both backends exceeded the 30 s cap (46.755 s and 48.395 s).
+  Cached key columns for alignment and skipped unused alteration statistics.
+- Moved the dedicated performance check to `benchmarks/performance.py` after
+  coverage tracing exceeded the wall-clock cap. Run with
+  `uv run python -m benchmarks.performance`: pandas 9.616 s, polars 7.509 s,
+  both CLEAR after nine trials. Gate thresholds unchanged.
+- Targeted LK101 and parity checks: 74 passed including the original two
+  performance fixtures. Final `make gate`: 384 passed, coverage 92.80%,
+  false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
+  determinism 1.000, max_s 1.187.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -307,4 +314,5 @@ step list; each row is one turn.
 | **Red / green** | Expected failing / passing state of the targeted benchmark. |
 | **Recipe pair** | A leak case and its honest control using the same data and differing only in the leaking step. |
 | **Torture fixture** | An awkward but in-scope input that must not change the verdict or crash the detector. |
+| **Performance cap** | Dedicated uninstrumented 20k × 50 LK101 audit, all nine trials completed in less than 30 s per backend. |
 | **Micro-step** | One small committed change with tests, a note, and a progress row. |
