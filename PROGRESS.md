@@ -4,33 +4,30 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 1 — proof core
-**Micro-step:** 13 of 16 — complete
+**Micro-step:** 14 of 16 — complete
 **Branch:** `stage-1/proof-core`
-**Last gate:** green at step 13 (`make gate`): 369 tests, coverage 93.69%,
-benchmark recall 1.000, parity 1.000, determinism 1.000, max_s 1.160.
-**Next turn:** say **next** to run micro-step 14.
+**Last gate:** green at step 14 (`make gate`): 372 tests, coverage 92.71%,
+benchmark recall 1.000, parity 1.000, determinism 1.000, max_s 2.013.
+**Next turn:** say **next** to run micro-step 15.
 
 ## Resume here
 
-Read `AGENTS.md` and this file, then execute micro-step **14 — LK101 depth
-measurement and evidence store**:
+Read `AGENTS.md` and this file, then execute micro-step **15 — LK101 torture
+fixtures, docs, performance cap**:
 
-1. In `src/chrona/detectors/lk101_lookahead.py`, after a perturbation proves
-   `LEAK`, measure look-ahead depth with `perturb.depth.measure_depth`. Do not
-   measure depth on `CLEAR` or `UNDETERMINED`.
-2. Build a budget-aware probe that reports whether altering future rows at
-   shift `k` still changes the affected output, reusing the existing alteration
-   and comparison primitives and the remaining `time_budget_s`. Cap guesses
-   with `max_depth` and `max_probes`; map probe exceptions to a deterministic
-   depth failure without discarding the proven `LEAK`.
-3. Store the confirmed depth in the evidence store as `lookahead_depth` for
-   LK202. Record depth evidence on the LEAK finding (`depth_k`, `sampled`,
-   `probes`, and `depth_lower_bound` when sampled); never present a sampled
-   bound as exact.
-4. Add tests for exact depth on lead-shift, centered-window, and global-mean
-   leaks, depth 0 when a leak touches no future shift, sampled/budget-exhausted
-   depth, and evidence-store visibility. Run targeted tests and `make gate`;
-   paste real output. Write `docs/learn/14-lk101-depth.md`, update this file,
+1. Add `tests/detectors/test_lk101_torture.py` with leak/control pairs that
+   stress the detector without changing its verdict: timezone-aware and
+   unsorted timestamps, multiple entities with different ranges, duplicate
+   timestamps, missing/non-time columns, NaN/categorical columns, and a
+   one-row-per-entity panel, on both pandas and polars.
+2. Add `docs/detectors/lk101.md` and link it from `docs/detectors/README.md`:
+   claim, cutoff and trial order, depth measurement, evidence fields, verdicts,
+   `UNDETERMINED` reasons, `OUT_OF_SCOPE` contract-gate cases, worked example,
+   and limits. Document the depth semantics and sampled lower bound.
+3. Add the performance cap check for the playbook's 20k × 50 audited frame with
+   a fast `transform_fn` (< 30 s), and keep the benchmark gate thresholds
+   unchanged. Run targeted LK101 tests, the benchmark, and `make gate`; paste
+   real output. Write `docs/learn/15-lk101-torture-docs.md`, update this file,
    commit, stop.
 
 ## Stage map
@@ -76,7 +73,7 @@ step list; each row is one turn.
 | 11 | Budget-aware depth search | done | this commit | [11](docs/learn/11-depth-search.md) |
 | 12 | LK101 recipe pairs 1–3 | done (red) | this commit | [12](docs/learn/12-lk101-recipes.md) |
 | 13 | LK101 detector core | done | this commit | [13](docs/learn/13-lk101-detector.md) |
-| 14 | LK101 depth measurement + evidence store | pending | — | — |
+| 14 | LK101 depth measurement + evidence store | done | this commit | [14](docs/learn/14-lk101-depth.md) |
 | 15 | LK101 torture fixtures, docs, performance cap | pending | — | — |
 | 16 | LK202 × LK101 integration; Stage 1 gate | pending | — | — |
 
@@ -258,6 +255,25 @@ step list; each row is one turn.
 - `make gate` green: 369 tests, coverage 93.69%, benchmark recall 1.000,
   parity 1.000, determinism 1.000, max seconds 1.160.
 
+### 14 — LK101 depth measurement (2026-12-18)
+
+- After a perturbation proves `LEAK`, LK101 now measures look-ahead depth by
+  advancing the cutoff through the affected entity's future timestamps and
+  checking whether the affected output cell still changes. The first probe uses
+  the affected row's timestamp; later probes advance one distinct future
+  timestamp at a time.
+- Depth is measured with `measure_depth` under the remaining time budget. Exact
+  results and sampled lower bounds are distinguished; a probe failure records
+  `depth_error` without downgrading the proven `LEAK`.
+- LEAK evidence now carries `depth_k`, `depth_sampled`, `depth_probes`, and
+  `depth_lower_bound` when sampled. The depth is stored in the evidence store
+  as `lookahead_depth` for LK202.
+- Added depth assertions for lead, centered-window, global-mean, and per-entity
+  leaks, plus sampled, failed-probe, and zero-future tests. The initial
+  off-by-one cutoff was fixed so depth 1 means one future step.
+- `make gate` green: 372 tests, coverage 92.71%, benchmark recall 1.000,
+  parity 1.000, determinism 1.000, max seconds 2.013.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -279,6 +295,7 @@ step list; each row is one turn.
 | **Mode** | How a future value is altered: `noise`, `flip`, or `missing`. |
 | **Oracle** | The original `transform_fn` output, cached before perturbation. |
 | **Depth (k)** | Largest shift such that altering rows from `t+k` onward still changes row `t`; the max lead a feature reads. |
+| **Depth probe** | One isolated rerun that advances the cutoff to test whether a larger future shift still changes the affected output row. |
 | **Sampled depth** | A confirmed depth lower bound when the probe budget ends before an exact boundary is bracketed; tagged `sampled=True`. |
 | **Required gap** | `step * (horizon + depth)`; LK202 compares it with the measured split gap. |
 | **Measured gap** | Earliest test time minus latest train time, per scope. |

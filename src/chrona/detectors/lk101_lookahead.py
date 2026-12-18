@@ -6,13 +6,17 @@ per-entity quantile cutoffs. Output rows at or before each cutoff must not
 change. Any difference is deterministic proof of look-ahead; alignment failures
 and transform failures are ``UNDETERMINED``, never ``CLEAR``.
 
-Depth measurement lands in the next micro-step; this detector currently proves
-whether look-ahead exists and records the first changed row as evidence.
+Depth is measured only after a leak is confirmed. The probe advances the
+cutoff one future timestamp at a time and asks whether the affected output row
+still changes; the largest true shift is stored in the evidence store for
+LK202. A budget-limited search records a confirmed lower bound with
+``sampled=True`` instead of claiming an exact depth.
 """
 
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from typing import Any, ClassVar, Final, cast
 
 from pydantic import JsonValue
@@ -30,10 +34,14 @@ from chrona.detectors._split_common import (
 from chrona.detectors.registry import register
 from chrona.perturb import (
     AlterationTrial,
+    AlterMode,
     CutoffSpec,
+    DepthProbeError,
+    DepthResult,
     RunResult,
     alter_at_cutoffs,
     compare_outputs,
+    measure_depth,
     run_deterministic,
     run_once,
     select_cutoffs,
@@ -198,14 +206,180 @@ def _rows_through_cutoff(
     return cast(Frame, frame).take(positions), None
 
 
+def _value_columns(ctx: AuditContext) -> list[str]:
+    key_columns = {ctx.time}
+    if ctx.entity is not None:
+        key_columns.add(ctx.entity)
+    return [name for name in ctx.frame.columns() if name not in key_columns]
+
+
+def _future_times(
+    frame: FrameLike,
+    *,
+    time_column: str,
+    entity_column: str | None,
+    entity_value: Any,
+    after: Any,
+) -> tuple[tuple[Any, ...], str | None]:
+    times = frame.column(time_column)
+    entities = frame.column(entity_column) if entity_column is not None else [None] * len(times)
+    entity_key = freeze(entity_value)
+    seen: set[Any] = set()
+    future: list[Any] = []
+    for index, (time_value, row_entity) in enumerate(zip(times, entities, strict=True)):
+        if entity_column is not None and freeze(row_entity) != entity_key:
+            continue
+        if is_missing(time_value):
+            continue
+        try:
+            if not bool(time_value > after):
+                continue
+            key = freeze(time_value)
+        except TypeError:
+            return (), f"time at row {index} cannot be compared to {after!r}"
+        except FrameError as exc:
+            return (), f"time at row {index} cannot be keyed: {exc}"
+        if key in seen:
+            continue
+        seen.add(key)
+        future.append(time_value)
+    try:
+        future.sort()
+    except TypeError:
+        return (), "future timestamps cannot be ordered"
+    return tuple(future), None
+
+
+def _row_at_key(
+    frame: FrameLike,
+    *,
+    time_column: str,
+    entity_column: str | None,
+    time_value: Any,
+    entity_value: Any,
+) -> tuple[FrameLike | None, str | None]:
+    times = frame.column(time_column)
+    entities = frame.column(entity_column) if entity_column is not None else [None] * len(times)
+    time_key = freeze(time_value)
+    entity_key = freeze(entity_value)
+    for index, (row_time, row_entity) in enumerate(zip(times, entities, strict=True)):
+        try:
+            if freeze(row_time) != time_key:
+                continue
+            if entity_column is not None and freeze(row_entity) != entity_key:
+                continue
+        except FrameError as exc:
+            return None, f"output key at row {index} cannot be keyed: {exc}"
+        return cast(Frame, frame).take([index]), None
+    return None, f"output row for timestamp {time_value!r} was not found"
+
+
+def _measure_lookahead_depth(
+    ctx: AuditContext,
+    *,
+    deadline: float,
+    original_output: FrameLike,
+    keys: tuple[str, ...],
+    columns: Sequence[str],
+    affected_time: Any,
+    affected_entity: Any,
+    affected_column: str,
+    mode: AlterMode,
+    seed: int,
+    future_times: tuple[Any, ...],
+    per_probe_s: float,
+) -> tuple[DepthResult | None, str | None]:
+    if not future_times:
+        return DepthResult(depth=0, sampled=False, probes=0), None
+
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return DepthResult(depth=0, sampled=True, probes=0), None
+    max_probes = max(0, int(remaining / max(per_probe_s, 1e-6)))
+    max_depth = len(future_times) + 1
+    transform_fn = ctx.transform_fn
+    assert transform_fn is not None  # guarded by _precheck()
+
+    left_row, left_error = _row_at_key(
+        original_output,
+        time_column=ctx.time,
+        entity_column=ctx.entity,
+        time_value=affected_time,
+        entity_value=affected_entity,
+    )
+    if left_row is None:
+        return None, left_error or "affected output row was not found"
+
+    def probe(shift: int) -> bool:
+        if shift > len(future_times):
+            return False
+        cutoff = affected_time if shift == 1 else future_times[shift - 2]
+        try:
+            trials = alter_at_cutoffs(
+                ctx.frame,
+                (CutoffSpec(entity=affected_entity, time=cutoff, quantile=0.0),),
+                time=ctx.time,
+                entity=ctx.entity,
+                columns=columns,
+                modes=(mode,),
+                seed=seed,
+            )
+        except (TypeError, ValueError, FrameError) as exc:
+            raise DepthProbeError(
+                f"depth probe at shift {shift} could not build a trial: {exc}"
+            ) from exc
+        if not trials:
+            raise DepthProbeError(f"depth probe at shift {shift} produced no trial")
+        remaining_now = deadline - time.monotonic()
+        if remaining_now <= 0:
+            raise DepthProbeError("time budget exhausted during depth measurement")
+        run = run_once(transform_fn, trials[0].frame.to_native(), timeout_s=remaining_now)
+        if not run.ok:
+            raise DepthProbeError(
+                f"depth probe at shift {shift} failed: {run.message or run.status}"
+            )
+        altered_output, output_failure = _validate_output(ctx, run.value, keys)
+        if output_failure is not None:
+            raise DepthProbeError(
+                f"depth probe at shift {shift} returned an invalid output: "
+                f"{output_failure.message or output_failure.title}"
+            )
+        assert altered_output is not None
+        right_row, right_error = _row_at_key(
+            altered_output,
+            time_column=ctx.time,
+            entity_column=ctx.entity,
+            time_value=affected_time,
+            entity_value=affected_entity,
+        )
+        if right_row is None:
+            raise DepthProbeError(
+                f"depth probe at shift {shift} lost the affected row: {right_error}"
+            )
+        comparison = compare_outputs(
+            left_row,
+            right_row,
+            keys=keys,
+            columns=(affected_column,),
+        )
+        if not comparison.alignable:
+            raise DepthProbeError(
+                f"depth probe at shift {shift} could not compare rows: {comparison.message}"
+            )
+        return not comparison.equal
+
+    try:
+        result = measure_depth(probe, max_depth=max_depth, max_probes=max_probes)
+    except DepthProbeError as exc:
+        return None, str(exc)
+    return result, None
+
+
 def _build_trials(
     ctx: AuditContext,
 ) -> tuple[tuple[CutoffSpec, ...], tuple[AlterationTrial, ...], Finding | None]:
     frame = ctx.frame
-    key_columns = {ctx.time}
-    if ctx.entity is not None:
-        key_columns.add(ctx.entity)
-    columns = [name for name in frame.columns() if name not in key_columns]
+    columns = _value_columns(ctx)
     if not columns:
         return (
             (),
@@ -351,6 +525,36 @@ class LookaheadDetector:
             first_entity = (
                 left_slice.column(ctx.entity)[first_index] if ctx.entity is not None else None
             )
+            value_columns = _value_columns(ctx)
+            future_times, future_error = _future_times(
+                ctx.frame,
+                time_column=ctx.time,
+                entity_column=ctx.entity,
+                entity_value=first_entity,
+                after=first_time,
+            )
+            depth_result: DepthResult | None = None
+            depth_error = future_error
+            if future_error is None:
+                per_probe_s = max(
+                    original_run.duration_s,
+                    altered_run.duration_s,
+                    1e-6,
+                )
+                depth_result, depth_error = _measure_lookahead_depth(
+                    ctx,
+                    deadline=deadline,
+                    original_output=original_output,
+                    keys=keys,
+                    columns=value_columns,
+                    affected_time=first_time,
+                    affected_entity=first_entity,
+                    affected_column=comparison.first_column,
+                    mode=trial.mode,
+                    seed=trial.seed,
+                    future_times=future_times,
+                    per_probe_s=per_probe_s,
+                )
             details: dict[str, JsonValue] = {
                 "scope": "global" if ctx.entity is None else "entity",
                 "first_ts": json_time(first_time),
@@ -362,6 +566,17 @@ class LookaheadDetector:
                 "trials_planned": len(trials),
                 "trial_seed": trial.seed,
             }
+            if depth_result is not None:
+                details["depth_k"] = depth_result.depth
+                details["depth_sampled"] = depth_result.sampled
+                details["depth_probes"] = depth_result.probes
+                if depth_result.sampled:
+                    details["depth_lower_bound"] = depth_result.depth
+                ctx.evidence.set("lookahead_depth", depth_result.depth)
+                ctx.evidence.set("lookahead_depth_sampled", depth_result.sampled)
+                ctx.evidence.set("lookahead_depth_probes", depth_result.probes)
+            else:
+                details["depth_error"] = depth_error or "depth measurement failed"
             if ctx.entity is not None:
                 details["entity"] = json_key(first_entity)
             entity_note = ""

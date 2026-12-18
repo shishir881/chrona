@@ -14,7 +14,9 @@ import pytest
 import chrona
 from chrona.backends.frames import Frame
 from chrona.context import AuditContext, EvidenceStore
+from chrona.detectors import lk101_lookahead as lk101_module
 from chrona.detectors.lk101_lookahead import LookaheadDetector
+from chrona.perturb import DepthProbeError, DepthResult
 from chrona.report import Reason, Verdict
 
 START = datetime(2024, 1, 1)
@@ -158,7 +160,13 @@ def test_lead_shift_leaks_with_evidence(backend: str) -> None:
     assert details["mode"] in {"noise", "flip", "missing"}
     assert details["trials_planned"] == 9
     assert details["n_trials"] >= 1
+    assert details["depth_k"] == 1
+    assert details["depth_sampled"] is False
+    assert details["depth_probes"] >= 1
+    assert "depth_lower_bound" not in details
     assert report.scope["detectors_run"] == ["LK101"]
+    assert report.scope["lookahead_depth"] == 1
+    assert report.scope["depth_measured"] is True
 
 
 @pytest.mark.parametrize("backend", BACKENDS)
@@ -173,6 +181,8 @@ def test_lag_shift_control_is_clear(backend: str) -> None:
     assert finding.message is not None
     assert "cutoff(s)" in finding.message
     assert "perturbation trial(s)" in finding.message
+    assert "lookahead_depth" not in report.scope
+    assert report.scope["depth_measured"] is False
 
 
 def test_centered_rolling_window_leaks() -> None:
@@ -183,6 +193,7 @@ def test_centered_rolling_window_leaks() -> None:
     assert finding.evidence is not None
     assert finding.evidence.details["first_ts"] == "2024-01-01T01:00:00"
     assert finding.evidence.details["cutoff"] == "2024-01-01T02:00:00"
+    assert finding.evidence.details["depth_k"] == 2
 
 
 def test_trailing_rolling_window_control_is_clear() -> None:
@@ -198,6 +209,7 @@ def test_global_mean_leaks() -> None:
     finding = report.findings[0]
     assert finding.evidence is not None
     assert finding.evidence.details["first_ts"] == "2024-01-01T00:00:00"
+    assert finding.evidence.details["depth_k"] == 7
 
 
 def test_causal_mean_control_is_clear() -> None:
@@ -217,6 +229,7 @@ def test_per_entity_cutoffs_report_the_affected_entity() -> None:
     assert details["entity"] == "A"
     assert details["first_ts"] == "2024-01-01T02:00:00"
     assert details["trials_planned"] == 18
+    assert details["depth_k"] == 1
 
 
 def test_output_row_count_must_match_the_input() -> None:
@@ -325,3 +338,55 @@ def test_no_valid_timestamps_is_undetermined() -> None:
     assert finding.reason is Reason.MISSING_CONTEXT
     assert finding.message is not None
     assert "timestamp" in finding.message
+
+
+def test_depth_measurement_failure_keeps_the_leak(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(*args: Any, **kwargs: Any) -> DepthResult:
+        raise DepthProbeError("probe failed")
+
+    monkeypatch.setattr(lk101_module, "measure_depth", fail)
+    report = _audit(_frame("pandas"), lead_shift)
+
+    assert report.overall is Verdict.LEAK
+    finding = report.findings[0]
+    assert finding.evidence is not None
+    assert finding.evidence.details["depth_error"] == "probe failed"
+    assert "lookahead_depth" not in report.scope
+    assert report.scope["depth_measured"] is False
+
+
+def test_sampled_depth_is_recorded_as_a_lower_bound(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def sampled(*args: Any, **kwargs: Any) -> DepthResult:
+        return DepthResult(depth=2, sampled=True, probes=3)
+
+    monkeypatch.setattr(lk101_module, "measure_depth", sampled)
+    report = _audit(_frame("pandas"), lead_shift)
+
+    assert report.overall is Verdict.LEAK
+    finding = report.findings[0]
+    assert finding.evidence is not None
+    details = finding.evidence.details
+    assert details["depth_k"] == 2
+    assert details["depth_sampled"] is True
+    assert details["depth_lower_bound"] == 2
+    assert details["depth_probes"] == 3
+    assert report.scope["lookahead_depth"] == 2
+
+
+def test_no_future_times_records_depth_zero(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(lk101_module, "_future_times", lambda *args, **kwargs: ((), None))
+    report = _audit(_frame("pandas"), lead_shift)
+
+    assert report.overall is Verdict.LEAK
+    finding = report.findings[0]
+    assert finding.evidence is not None
+    assert finding.evidence.details["depth_k"] == 0
+    assert finding.evidence.details["depth_sampled"] is False
+    assert report.scope["lookahead_depth"] == 0
+    assert report.scope["depth_measured"] is True
