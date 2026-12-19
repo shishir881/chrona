@@ -45,6 +45,8 @@ def check(backend: str) -> None:
     )
     elapsed = time.perf_counter() - started
     print(f"LK101 {backend} 20000 x 50: {elapsed:.3f}s")
+    if elapsed > 25:
+        print(f"::warning::LK101 {backend} runtime {elapsed:.3f}s exceeds 25s review flag")
     assert report.overall is Verdict.CLEAR, report.to_text()
     assert "9 perturbation trial(s)" in (report.findings[0].message or "")
     assert elapsed < 30

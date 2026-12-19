@@ -30,6 +30,7 @@ class Reason(str, Enum):
     NO_ENTITY_COLUMN = "no_entity_column"
     GOAL_NOT_GIVEN = "goal_not_given"
     LAG_UNRESOLVABLE = "lag_unresolvable"
+    DEPTH_INCOMPLETE = "depth_incomplete"
     FIT_SUBSET_UNKNOWN = "fit_subset_unknown"
     UNHASHABLE_COLUMN = "unhashable_column"
     TIES_UNORDERABLE = "ties_unorderable"

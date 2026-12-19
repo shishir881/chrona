@@ -7,6 +7,10 @@ from typing import Any
 
 import pandas as pd
 import polars as pl
+import pytest
+
+from chrona.detectors.registry import _REGISTRY
+from tests.fake_detector import FakeDetector
 
 ROWS = 12
 START = datetime(2024, 1, 1, tzinfo=UTC)
@@ -56,3 +60,8 @@ def pandas_marker_frame(marker: bool = True) -> pd.DataFrame:
 def polars_marker_frame(marker: bool = True) -> pl.DataFrame:
     frame = polars_frame()
     return frame.with_columns(pl.Series("leak_marker", [marker] * frame.height))
+
+
+@pytest.fixture
+def fake_detector(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(_REGISTRY, "LK000", FakeDetector)

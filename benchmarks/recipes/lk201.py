@@ -7,7 +7,7 @@ earlier than the latest train row; the control is chronological.
 
 from __future__ import annotations
 
-from benchmarks.base import Case, CaseInputs, synth_frame
+from benchmarks.base import Case, CaseInputs, Regime, synth_frame
 from chrona.context import SplitIndices
 from chrona.report import Verdict
 
@@ -16,21 +16,23 @@ HALF = ROWS // 2
 
 
 def _build(*, shuffled: bool) -> Case:
-    def build(seed: int, backend: str) -> CaseInputs:
+    def build(seed: int, backend: str, regime: Regime | None = None) -> CaseInputs:
         del seed
+        n_entities = 1 if regime is None else len(regime.entities)
         if shuffled:
-            train = tuple(range(0, ROWS, 2))
-            test = tuple(range(1, ROWS, 2))
+            train = tuple(i for i in range(ROWS * n_entities) if (i // n_entities) % 2 == 0)
+            test = tuple(i for i in range(ROWS * n_entities) if (i // n_entities) % 2 == 1)
         else:
-            train = tuple(range(0, HALF))
-            test = tuple(range(HALF, ROWS))
+            train = tuple(range(0, HALF * n_entities))
+            test = tuple(range(HALF * n_entities, ROWS * n_entities))
         return CaseInputs(
-            data=synth_frame(backend, rows=ROWS, entities=("A",)),
+            data=synth_frame(backend, rows=ROWS, entities=("A",), regime=regime),
             kwargs={
                 "target": "y",
                 "time": "t",
                 "entity": "entity",
                 "split": SplitIndices.from_positions(train, test),
+                "horizon": 1 if regime is None else regime.horizon,
             },
         )
 
@@ -40,6 +42,7 @@ def _build(*, shuffled: bool) -> Case:
         kind="leak" if shuffled else "control",
         expected=Verdict.LEAK if shuffled else Verdict.CLEAR,
         build=build,
+        build_regime=build,
     )
 
 

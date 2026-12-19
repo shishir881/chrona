@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import timedelta
+from graphlib import TopologicalSorter
 from typing import Any, Final, Literal, cast
 
 from pydantic import JsonValue
@@ -250,18 +251,15 @@ def _is_missing_requirement(ctx: AuditContext, field: str) -> bool:
 
 def _detector_classes(codes: Iterable[str] | None) -> tuple[type[Any], ...]:
     available = {cls.code: cls for cls in all_detectors()}
-    if codes is None:
-        return tuple(available[code] for code in sorted(available))
-    selected: list[type[Any]] = []
-    unknown: list[str] = []
-    for code in codes:
-        if code in available:
-            selected.append(available[code])
-        else:
-            unknown.append(code)
+    requested = set(available) if codes is None else set(codes)
+    unknown = requested - available.keys()
     if unknown:
         raise ValueError(f"unknown detector code(s): {', '.join(sorted(unknown))}")
-    return tuple(selected)
+    graph = {
+        code: tuple(sorted(requested.intersection(getattr(available[code], "depends_on", ()))))
+        for code in sorted(requested)
+    }
+    return tuple(available[code] for code in TopologicalSorter(graph).static_order())
 
 
 def run_audit(
@@ -364,6 +362,8 @@ def run_audit(
             )
             continue
         run_codes.append(cls.code)
+        if cls.code == "LK101":
+            evidence.set("lookahead_depth_incomplete", True)
         try:
             detector = cls()
             finding = cast(Finding, detector.run(ctx))
@@ -390,6 +390,8 @@ def run_audit(
             )
             continue
         results.append(finding)
+        if cls.code == "LK101" and finding.verdict is Verdict.CLEAR:
+            evidence.set("lookahead_depth_incomplete", False)
 
     scope["detectors_run"] = run_codes
     scope["detectors_skipped"] = skipped
@@ -397,4 +399,6 @@ def run_audit(
     if depth is not None:
         scope["lookahead_depth"] = depth
         scope["depth_measured"] = True
+    if evidence.get("lookahead_depth_incomplete", False):
+        scope["depth_is_lower_bound"] = True
     return AuditReport.build(results, cast(dict[str, JsonValue], scope))

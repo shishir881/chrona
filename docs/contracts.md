@@ -25,6 +25,7 @@ class Reason(str, Enum):
     GOAL_NOT_GIVEN = "goal_not_given"
     LAG_UNRESOLVABLE = "lag_unresolvable"
     FIT_SUBSET_UNKNOWN = "fit_subset_unknown"
+    DEPTH_INCOMPLETE = "depth_incomplete"
     UNHASHABLE_COLUMN = "unhashable_column"
     TIES_UNORDERABLE = "ties_unorderable"
     BACKEND_UNSUPPORTED = "backend_unsupported"
@@ -110,6 +111,10 @@ class Detector(Protocol):
     can_leak: ClassVar[bool]
     def run(self, ctx: AuditContext) -> Finding: ...
 ```
+
+A detector may declare `depends_on: frozenset[str]` of other detector codes.
+The engine orders the selected detectors by dependencies. Omitted optional
+dependencies are not added automatically.
 
 `SplitIndices` holds row positions (`tuple[int, ...]`) for `train` and `test`.
 Positions refer to the original frame order. The engine validates that both are
