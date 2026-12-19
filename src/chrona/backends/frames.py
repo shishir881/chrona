@@ -156,6 +156,11 @@ class Frame:
     def to_native(self) -> Any:
         return self._native
 
+    def feature_input(self, columns: Sequence[str], *, named: bool) -> Any:
+        """Select estimator features in fitted order, keeping native names if needed."""
+        selected = self._df.select(list(columns))
+        return selected.to_native() if named else selected.to_numpy()
+
     def take(self, positions: Sequence[int]) -> Frame:
         positions = list(positions)
         if not positions:

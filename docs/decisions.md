@@ -293,3 +293,35 @@ explicit provenance. Preserve the red run for review.
 recipe's centered window and every declared regime. No detector behavior,
 comparison tolerance, or existing numerical gate threshold is changed to
 make this result pass. The report discloses the incremental revalidation.
+
+---
+
+## ADR-016 — LK102 transformer input and reference scope
+
+**Context.** LK102 must compare fitted transformer outputs on the same test
+rows. The audit data includes target/time/entity metadata, but the public API
+has no explicit feature-column selector. A fitted sklearn transformer can
+expose its named input columns or only a feature count.
+
+**Decision.** If `feature_names_in_` is supplied, select those available
+non-key, non-target columns in fitted order and pass the native named frame.
+Otherwise use all non-key, non-target columns in frame order as a NumPy feature
+matrix and require agreement with `n_features_in_` when supplied. Refuse
+unavailable or ambiguous feature sets with `rows_not_alignable`. The A reference
+fits on the declared train positions in supplied order; B fits on the sorted
+union of train and test positions, excluding unused rows. All three transform
+calls use the same ordered test rows. Refit with `fit(X)` as specified for
+stateful feature transformers; operations requiring additional fit arguments
+are inconclusive. No predictor-only estimator is fitted. The common
+`FittedPipeline` protocol contains `fit` and `get_params`; LK102 validates
+`transform` and independent sklearn cloneability within the isolated worker.
+Non-cloneable or predictor-only objects return `OUT_OF_SCOPE` with the additive
+`pipeline_unsupported` reason. LK102 uses the shared float comparator on aligned
+output cells, and compares complete outputs from two independent worker runs.
+
+**Consequences.** The submitted fitted object is never refitted. The audit
+returns UNDETERMINED for mismatched output schemas, failed runs or unknown fit
+subsets. Hashes and the first differing cell identify the refit proof; step-name
+metadata is available for detailed multi-step attribution in micro-step 19.
+The expanded benchmark minimum is 864 full observations and 24 fast observations
+for the 12 real cases. Original verdict thresholds are unchanged.

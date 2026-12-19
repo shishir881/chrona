@@ -34,6 +34,7 @@ class Reason(str, Enum):
     SPLIT_NOT_GIVEN = "split_not_given"
     NO_TRANSFORM_FN = "no_transform_fn"
     NO_PIPELINE = "no_pipeline"
+    PIPELINE_UNSUPPORTED = "pipeline_unsupported"
     TARGET_MISSING = "target_missing"
     TIME_NOT_ORDERABLE = "time_not_orderable"
     HORIZON_INVALID = "horizon_invalid"
@@ -120,9 +121,9 @@ dependencies are not added automatically.
 Positions refer to the original frame order. The engine validates that both are
 non-empty, in range, and disjoint.
 
-`FittedPipeline` is a protocol for scikit-learn-style objects: `fit`,
-`transform` and/or `predict`, `get_params`, and cloneability via
-`sklearn.base.clone`.
+`FittedPipeline` is the common `fit` and `get_params` protocol. LK102
+requires a fitted `transform` method and independent unfitted copies via
+`sklearn.base.clone`. Predictor-only estimators are outside LK102 scope.
 
 ## Backend layer (the only place frameworks are imported)
 

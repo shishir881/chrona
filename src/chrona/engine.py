@@ -356,7 +356,9 @@ def run_audit(
                     code=cls.code,
                     verdict=Verdict.UNDETERMINED,
                     title=f"{cls.code} could not run: missing context",
-                    reason=Reason.MISSING_CONTEXT,
+                    reason=getattr(cls, "missing_reasons", {}).get(
+                        missing[0], Reason.MISSING_CONTEXT
+                    ),
                     message="missing: " + ", ".join(missing),
                 )
             )

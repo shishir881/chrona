@@ -81,7 +81,9 @@ def audit(
         Optional callable that receives the native frame and returns the same
         number of rows in the same order. It is audited in an isolated worker.
     pipeline:
-        Optional fitted scikit-learn-style pipeline for LK102.
+        Optional fitted scikit-learn-style transformer for LK102. Named fitted
+        input columns must be non-key feature columns in data; unnamed
+        transformers receive all columns except the time, entity and target.
     availability_lags:
         Mapping of column name to a publication lag such as ``"6h"`` or a
         ``timedelta``.

@@ -23,8 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GATE_CONFIG = ROOT / "benchmarks" / "gate.toml"
 RESULTS = ROOT / "benchmarks" / "results" / "gate.json"
 FULL_SEED_OFFSETS = (0, 1, 2)
-MIN_FULL_OBSERVATIONS = 720
-MIN_FAST_OBSERVATIONS = 20
+MIN_FULL_OBSERVATIONS = 864
+MIN_FAST_OBSERVATIONS = 24
 
 
 @dataclass(frozen=True)

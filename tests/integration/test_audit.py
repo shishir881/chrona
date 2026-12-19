@@ -59,6 +59,7 @@ def test_control_is_clear(frame: object, backend: str) -> None:
         entity="entity",
         split=split,
         transform_fn=identity,
+        detectors=["LK101", "LK201", "LK202"],
     )
     assert report.overall is Verdict.CLEAR
     assert report.scope["backend"] == backend
@@ -115,6 +116,7 @@ def test_numpy_input_is_audited() -> None:
         time="c0",
         split=split,
         transform_fn=identity,
+        detectors=["LK101", "LK201", "LK202"],
     )
     assert report.scope["backend"] == "numpy"
     assert report.overall is Verdict.CLEAR
@@ -195,7 +197,9 @@ def test_measured_lookahead_depth_increases_required_gap(backend: str) -> None:
     repeated = chrona.audit(inputs.data, **kwargs, transform_fn=lead_shift)
     assert report.to_json() == repeated.to_json()
 
-    control = chrona.audit(inputs.data, **kwargs, transform_fn=lag_shift)
+    control = chrona.audit(
+        inputs.data, **kwargs, transform_fn=lag_shift, detectors=["LK101", "LK201", "LK202"]
+    )
     assert control.overall is Verdict.CLEAR
     assert control.scope["depth_measured"] is False
     assert all(finding.verdict is Verdict.CLEAR for finding in control.findings)
@@ -209,6 +213,7 @@ def test_default_audit_ignores_fake_leak_marker() -> None:
         entity="entity",
         split=(range(6), range(6, 12)),
         transform_fn=identity,
+        detectors=["LK101", "LK201", "LK202"],
     )
     assert report.overall is Verdict.CLEAR
     assert all(finding.code != "LK000" for finding in report.findings)

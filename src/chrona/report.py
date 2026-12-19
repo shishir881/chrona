@@ -40,6 +40,7 @@ class Reason(str, Enum):
     SPLIT_NOT_GIVEN = "split_not_given"
     NO_TRANSFORM_FN = "no_transform_fn"
     NO_PIPELINE = "no_pipeline"
+    PIPELINE_UNSUPPORTED = "pipeline_unsupported"
     TARGET_MISSING = "target_missing"
     TIME_NOT_ORDERABLE = "time_not_orderable"
     HORIZON_INVALID = "horizon_invalid"

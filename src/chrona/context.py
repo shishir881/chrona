@@ -44,13 +44,11 @@ class SplitIndices:
 
 @runtime_checkable
 class FittedPipeline(Protocol):
-    """Structural protocol for scikit-learn-style pipelines (LK102)."""
+    """Common estimator protocol; LK102 additionally requires transform at runtime."""
 
     def get_params(self, deep: bool = ...) -> Mapping[str, Any]: ...
 
     def fit(self, X: Any, y: Any = ...) -> Any: ...
-
-    def predict(self, X: Any) -> Any: ...
 
 
 @dataclass(slots=True)

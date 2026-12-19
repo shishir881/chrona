@@ -4,21 +4,25 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 2 — declared-context detectors
-**Micro-step:** 18 — next
+**Micro-step:** 18 — complete
 **Branch:** `stage-2/declared-context`
-**Last gate:** Stage 1 H8 (`make gate`): 400 tests, coverage 92.73%,
-revalidated full grid: 720 real observations, false alarms 0, recall 1.000,
-undetermined 0.000, parity 1.000, determinism 1.000, max_s 17.751.
-Dedicated 20k × 50: pandas 23.980 s, polars 22.339 s.
-**Next turn:** micro-step 18 — LK102 isolated comparison.
+**Last gate:** step 18 (`make gate`): 420 tests, coverage 90.57%, 24 fast
+observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
+determinism 1.000, max_s 5.951. Targeted LK102 full grid: 144 observations,
+all expected verdicts, parity 1.000, determinism 1.000, max_s 5.956.
+**Next turn:** say **next** for micro-step 19.
 
 ## Resume here
 
-Stage 1 hardening is integrated into Stage 2. Preserve the red recipe commit
-`e825daa` and execute micro-step 18 only. Compare the actually fitted pipeline
-against isolated train-only and train+test clone/refits; adapt LK102 recipes
-to full benchmark regimes. Run the gate, write the learning note, commit and
-stop. Hosted CI verification remains unconfirmed (HTTP 404).
+Execute micro-step 19 only. Add the playbook's imputer leak/control pair and
+its full-regime builder, implement first differing step evidence for multi-step
+pipelines, add the LK102 torture fixtures and detector docs, and run the gate.
+Include focused worker-helper tests to cover output normalization, independent
+clones and failure handling; isolated worker coverage is not reflected in the
+current parent-process report (LK102 50%, total 90.57%). Retain the verdict
+thresholds and update the minimum observation count for newly registered
+recipes. The Stage 1 integration merge is `dc38956`. Hosted CI verification
+remains unconfirmed (HTTP 404).
 
 ## Stage map
 
@@ -26,7 +30,7 @@ stop. Hosted CI verification remains unconfirmed (HTTP 404).
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
-| 2 | LK102, LK103, LK203, LK204, LK205 | LK102 recipes red | in progress |
+| 2 | LK102, LK103, LK203, LK204, LK205 | LK102 core green (fast + targeted full) | in progress |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -90,8 +94,8 @@ existing thresholds and real controls. H8 records external CI evidence.
 | # | Micro-step | State | Commit | Note |
 |---|---|---|---|---|
 | 17 | LK102 red recipes: train-only and all-data fit | done (red) | e825daa | [17](docs/learn/17-lk102-red-recipes.md) |
-| 18 | LK102 isolated three-way comparison and core tests | next | — | — |
-| 19 | LK102 torture fixtures, first differing step evidence, docs and benchmark | pending | — | — |
+| 18 | LK102 isolated three-way comparison and core tests | done | this commit | [18](docs/learn/18-lk102-detector.md) |
+| 19 | LK102 imputer recipe pair, torture fixtures, first differing step evidence, docs and benchmark | next | — | — |
 
 ## Outstanding release work
 
@@ -367,6 +371,24 @@ existing thresholds and real controls. H8 records external CI evidence.
 - Four observations were UNDETERMINED with `unknown detector code(s): LK102`;
   recall 0.000, parity 1.000, determinism 0.000 (expected red).
 - Integrated Stage 1 hardening before the detector implementation.
+
+### 18 — LK102 core (2026-12-19)
+
+- Integrated the hardened Stage 1 branch into the existing Stage 2 branch,
+  preserving the scaler red recipe commit. The four core recipe tests failed
+  first with an unknown detector as expected.
+- Implemented reference refits and actual fitted transformer comparison in
+  repeated isolated workers. Feature input selection, split union semantics,
+  predictor-only refusal and matching rules are recorded in ADR-016.
+- Added 20 core tests covering both recipe verdicts, matching neither,
+  identical references, determinism, crashes, timeout, unsupported input,
+  named input columns, and the original fitted state. Prior stage-only
+  integration controls explicitly select their original checks now that
+  missing LK102 pipeline context is correctly UNDETERMINED.
+- `make gate`: 420 passed, coverage 90.57%, 24 observations, false alarms 0,
+  recall 1.000, undetermined 0.000, parity 1.000, determinism 1.000, max_s 5.951.
+- Targeted full LK102: 144 observations, all expected verdicts, max_s 5.956;
+  the report is preserved in `benchmarks/results/gate-lk102-step18.json`.
 
 ## Glossary
 

@@ -10,7 +10,7 @@ import numpy as np
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from benchmarks.base import Case, CaseInputs, synth_frame
+from benchmarks.base import Case, CaseInputs, Regime, synth_frame
 from chrona.context import SplitIndices
 from chrona.report import Verdict
 
@@ -20,20 +20,24 @@ TEST = tuple(range(12, ROWS))
 
 
 def _build(*, control: bool) -> Case:
-    def build(seed: int, backend: str) -> CaseInputs:
+    def build(seed: int, backend: str, regime: Regime | None = None) -> CaseInputs:
         del seed
-        data = synth_frame(backend, rows=ROWS, entities=("A",))
+        data = synth_frame(backend, rows=ROWS, entities=("A",), regime=regime)
+        entities = 1 if regime is None else len(regime.entities)
+        train = tuple(range(len(TRAIN) * entities))
+        test = tuple(range(len(train), ROWS * entities))
         features = np.asarray(data["x"], dtype=float).reshape(-1, 1)
         pipeline = Pipeline([("scaler", StandardScaler())])
-        pipeline.fit(features[list(TRAIN)] if control else features)
+        pipeline.fit(features[list(train)] if control else features)
         return CaseInputs(
             data=data,
             kwargs={
                 "target": "y",
                 "time": "t",
                 "entity": "entity",
-                "split": SplitIndices.from_positions(TRAIN, TEST),
+                "split": SplitIndices.from_positions(train, test),
                 "pipeline": pipeline,
+                "horizon": 1 if regime is None else regime.horizon,
             },
         )
 
@@ -43,6 +47,7 @@ def _build(*, control: bool) -> Case:
         kind="control" if control else "leak",
         expected=Verdict.CLEAR if control else Verdict.LEAK,
         build=build,
+        build_regime=build,
     )
 
 
