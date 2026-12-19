@@ -354,3 +354,31 @@ claim historical membership of each individual step. The mean-imputer recipe
 pair adds two real cases, so the minimum fast and full observation counts become
 28 and 1008 respectively. The original numerical verdict thresholds are
 unchanged.
+
+---
+
+## ADR-018 — LK103 publication-delay recipe boundaries
+
+**Context.** Playbook pair 6 declares a six-hour publication delay. Full
+benchmark regimes include both hourly and daily observations, and target rows
+require the forecast horizon in addition to the publication delay.
+
+**Decision.** Use 64 observations per entity so the largest declared horizon
+(24 steps) plus the six-hour delay still leaves actual feature values. For an
+origin-indexed pair the leak uses the contemporaneous observation and the
+control shifts by the ceiling of six hours divided by cadence. For a
+target-indexed pair the leak already accounts for the publication delay but
+omits the horizon, while the control shifts by the rounded publication delay
+plus the declared horizon. Keep the actual lag declaration `"6h"` in every
+regime; a daily observation therefore shifts by one step for publication
+availability. Both transforms preserve entity/time correspondence. Verify
+actual source and publication timestamps for every nonmissing feature on both
+backends and across the declared regime grid.
+
+**Consequences.** The target pair specifically tests the additional horizon
+requirement, and even the longest lagged control has nonmissing values. These
+are four real benchmark cases, raising the minimum observation counts to 36
+fast and 1296 full. Verdict thresholds remain unchanged. LK103's treatment of
+omitted row semantics and unresolved cadence will be settled during its
+implementation; these recipes explicitly supply both row semantics and a
+regular datetime axis.
