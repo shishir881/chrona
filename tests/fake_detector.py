@@ -10,11 +10,9 @@ from __future__ import annotations
 from typing import ClassVar
 
 from chrona.context import AuditContext
-from chrona.detectors.registry import register
 from chrona.report import Evidence, Finding, Verdict
 
 
-@register
 class FakeDetector:
     code: ClassVar[str] = "LK000"
     requires: ClassVar[frozenset[str]] = frozenset()

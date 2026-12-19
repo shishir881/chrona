@@ -81,3 +81,48 @@ def test_lk202_uses_maximum_depth_across_leaking_entities(backend: str) -> None:
     findings = {finding.code: finding for finding in report.findings}
     assert findings["LK101"].verdict is Verdict.LEAK
     assert (report.scope["lookahead_depth"], findings["LK202"].verdict) == (3, Verdict.LEAK)
+
+
+def altered_only_randomness(data: Any) -> Any:
+    import time
+
+    frame = nw.from_native(data)
+    x = frame.get_column("x").to_list()
+    offset = 0 if x == list(map(float, range(len(x)))) else time.time_ns()
+    return frame.select("entity", "t", (nw.col("x") + offset).alias("feature")).to_native()
+
+
+def test_lk101_rejects_nondeterministic_altered_output(backend: str) -> None:
+    report = chrona.audit(
+        synth_frame(backend),
+        target="y",
+        time="t",
+        entity="entity",
+        transform_fn=altered_only_randomness,
+        detectors=["LK101"],
+    )
+    assert report.overall is Verdict.UNDETERMINED
+    assert report.findings[0].reason is Reason.NONDETERMINISTIC_CODE
+
+
+def test_lk202_cannot_clear_when_only_a_depth_lower_bound_is_known(backend: str) -> None:
+    data = synth_frame(backend)
+    report = chrona.audit(
+        data,
+        target="y",
+        time="t",
+        entity="entity",
+        horizon=1,
+        split=(range(12), range(20, 24)),
+        transform_fn=lead_shift,
+        detectors=["LK101", "LK202"],
+    )
+    findings = {finding.code: finding for finding in report.findings}
+    assert findings["LK101"].verdict is Verdict.LEAK
+    assert findings["LK202"].verdict is Verdict.UNDETERMINED
+    assert findings["LK202"].reason is Reason.DEPTH_INCOMPLETE
+    assert report.scope["depth_is_lower_bound"] is True
+    evidence = findings["LK101"].evidence
+    assert evidence is not None
+    assert evidence.details["n_compared"] > 0
+    assert evidence.details["depth_is_lower_bound"] is True

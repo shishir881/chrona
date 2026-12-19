@@ -21,7 +21,7 @@ from typing import Any, ClassVar, Final, cast
 
 from pydantic import JsonValue
 
-from chrona.backends._common import FrameError, freeze, is_missing
+from chrona.backends._common import FrameError, canonical_fingerprint, freeze, is_missing
 from chrona.backends.arrays import ArrayFrame
 from chrona.backends.frames import Frame
 from chrona.context import AuditContext, FrameLike
@@ -35,6 +35,7 @@ from chrona.detectors.registry import register
 from chrona.perturb import (
     AlterationTrial,
     AlterMode,
+    ComparisonResult,
     CutoffSpec,
     DepthProbeError,
     DepthResult,
@@ -178,6 +179,12 @@ def _validate_output(
                 "transform_fn output is missing key column(s): " + ", ".join(missing_keys),
             ),
         )
+    # Validate the full key set before slicing. Empty prefixes otherwise compare equal.
+    try:
+        original = cast(Frame, ctx.frame)
+        original.key_align(cast(Frame, frame), list(keys))
+    except (TypeError, ValueError, FrameError) as exc:
+        return None, _unalignable(ctx, keys, f"output keys differ from input keys: {exc}")
     return frame, None
 
 
@@ -203,6 +210,8 @@ def _rows_through_cutoff(
                 positions.append(index)
         except TypeError:
             return None, f"output time at row {index} cannot be compared to the cutoff"
+    if not positions:
+        return None, "no output rows at or before the cutoff"
     return cast(Frame, frame).take(positions), None
 
 
@@ -333,7 +342,7 @@ def _measure_lookahead_depth(
         remaining_now = deadline - time.monotonic()
         if remaining_now <= 0:
             raise DepthProbeError("time budget exhausted during depth measurement")
-        run = run_once(transform_fn, trials[0].frame.to_native(), timeout_s=remaining_now)
+        run = run_deterministic(transform_fn, trials[0].frame.to_native(), timeout_s=remaining_now)
         if not run.ok:
             raise DepthProbeError(
                 f"depth probe at shift {shift} failed: {run.message or run.status}"
@@ -428,6 +437,64 @@ def _build_trials(
     return cutoffs, trials, None
 
 
+def _compare_trial(
+    ctx: AuditContext,
+    original_output: FrameLike,
+    trial: AlterationTrial,
+    keys: tuple[str, ...],
+    deadline: float,
+) -> tuple[ComparisonResult | None, FrameLike | None, Finding | None]:
+    assert ctx.transform_fn is not None
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return None, None, _timeout_finding("time budget exhausted before all trials completed")
+    run = run_once(ctx.transform_fn, trial.frame.to_native(), timeout_s=remaining)
+    context = f"mode {trial.mode!r} after cutoff {json_time(trial.cutoff)!r}"
+    if not run.ok:
+        return None, None, _run_failure("LK101", run, context)
+    altered, failure = _validate_output(ctx, run.value, keys)
+    if failure is not None:
+        return None, None, failure
+    assert altered is not None
+    slices = []
+    for output in (original_output, altered):
+        sliced, error = _rows_through_cutoff(
+            output,
+            time_column=ctx.time,
+            entity_column=ctx.entity,
+            cutoff=trial.cutoff,
+            cutoff_entity=trial.entity,
+        )
+        if sliced is None:
+            return None, None, _unalignable(ctx, keys, error or "cannot slice output")
+        slices.append(sliced)
+    left, right = slices
+    comparison = compare_outputs(left, right, keys=keys)
+    if not comparison.alignable:
+        return None, None, _unalignable(ctx, keys, comparison.message)
+    if not comparison.equal:
+        # A stochastic transform can agree on baseline data but vary on altered data.
+        repeat = run_once(
+            ctx.transform_fn, trial.frame.to_native(), timeout_s=deadline - time.monotonic()
+        )
+        if not repeat.ok:
+            return None, None, _run_failure("LK101", repeat, context)
+        if canonical_fingerprint(run.value) != canonical_fingerprint(repeat.value):
+            return (
+                None,
+                None,
+                undetermined(
+                    "LK101",
+                    Reason.NONDETERMINISTIC_CODE,
+                    "Triggering perturbation output could not be reproduced",
+                    message=context,
+                ),
+            )
+        if comparison.first_index is None or comparison.first_column is None:
+            return None, None, _unalignable(ctx, keys, "difference has no location")
+    return comparison, left, None
+
+
 @register
 class LookaheadDetector:
     """Detect feature code that reads rows after a cutoff."""
@@ -463,63 +530,31 @@ class LookaheadDetector:
             return output_failure
         assert original_output is not None
 
+        proofs: list[dict[str, JsonValue]] = []
+        depths: list[DepthResult] = []
+        checked_entities: set[Any] = set()
+        incomplete = False
+        n_compared = 0
+        n_trials = 0
+        all_entities = {freeze(trial.entity) for trial in trials}
         for trial_number, trial in enumerate(trials, start=1):
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                return _timeout_finding(
-                    "time budget exhausted before all perturbation trials completed"
-                )
-            altered_run = run_once(
-                ctx.transform_fn,
-                trial.frame.to_native(),
-                timeout_s=remaining,
+            entity_key = freeze(trial.entity)
+            if entity_key in checked_entities:
+                continue
+            n_trials += 1
+            comparison, left_slice, failure = _compare_trial(
+                ctx, original_output, trial, keys, deadline
             )
-            context = f"mode {trial.mode!r} after cutoff " f"{json_time(trial.cutoff)!r}"
-            if not altered_run.ok:
-                return _run_failure(self.code, altered_run, context)
-            altered_output, output_failure = _validate_output(ctx, altered_run.value, keys)
-            if output_failure is not None:
-                return output_failure
-            assert altered_output is not None
-
-            left_slice, left_error = _rows_through_cutoff(
-                original_output,
-                time_column=ctx.time,
-                entity_column=ctx.entity,
-                cutoff=trial.cutoff,
-                cutoff_entity=trial.entity,
-            )
-            if left_slice is None:
-                return _unalignable(ctx, keys, left_error or "output rows could not be sliced")
-            right_slice, right_error = _rows_through_cutoff(
-                altered_output,
-                time_column=ctx.time,
-                entity_column=ctx.entity,
-                cutoff=trial.cutoff,
-                cutoff_entity=trial.entity,
-            )
-            if right_slice is None:
-                return _unalignable(
-                    ctx, keys, right_error or "altered output rows could not be sliced"
-                )
-
-            comparison = compare_outputs(left_slice, right_slice, keys=keys)
-            if not comparison.alignable:
-                return undetermined(
-                    self.code,
-                    Reason.ROWS_NOT_ALIGNABLE,
-                    "Feature output rows cannot be aligned for comparison",
-                    message=comparison.message or None,
-                    columns=keys,
-                )
+            if failure is not None:
+                if not proofs:
+                    return failure
+                incomplete = True
+                break
+            assert comparison is not None and left_slice is not None
+            n_compared += left_slice.height()
             if comparison.equal:
                 continue
-            if comparison.first_index is None or comparison.first_column is None:
-                return _unalignable(
-                    ctx,
-                    keys,
-                    "comparison reported a difference without a location",
-                )
+            assert comparison.first_index is not None and comparison.first_column is not None
             first_index = comparison.first_index
             first_time = left_slice.column(ctx.time)[first_index]
             first_entity = (
@@ -538,7 +573,6 @@ class LookaheadDetector:
             if future_error is None:
                 per_probe_s = max(
                     original_run.duration_s,
-                    altered_run.duration_s,
                     1e-6,
                 )
                 depth_result, depth_error = _measure_lookahead_depth(
@@ -562,7 +596,8 @@ class LookaheadDetector:
                 "cutoff": json_time(trial.cutoff),
                 "quantile": trial.quantile,
                 "mode": trial.mode,
-                "n_trials": trial_number,
+                "trial_number": trial_number,
+                "n_compared": left_slice.height(),
                 "trials_planned": len(trials),
                 "trial_seed": trial.seed,
             }
@@ -570,30 +605,52 @@ class LookaheadDetector:
                 details["depth_k"] = depth_result.depth
                 details["depth_sampled"] = depth_result.sampled
                 details["depth_probes"] = depth_result.probes
-                if depth_result.sampled:
-                    details["depth_lower_bound"] = depth_result.depth
-                ctx.evidence.set("lookahead_depth", depth_result.depth)
-                ctx.evidence.set("lookahead_depth_sampled", depth_result.sampled)
-                ctx.evidence.set("lookahead_depth_probes", depth_result.probes)
+                depths.append(depth_result)
+                incomplete |= depth_result.sampled
             else:
                 details["depth_error"] = depth_error or "depth measurement failed"
+                incomplete = True
             if ctx.entity is not None:
                 details["entity"] = json_key(first_entity)
-            entity_note = ""
-            if ctx.entity is not None:
-                entity_note = f" for entity {first_entity!r}"
+            proofs.append(details)
+            checked_entities.add(entity_key)
+            if checked_entities == all_entities:
+                break
+
+        if proofs:
+            details = dict(proofs[0])
+            details.update(
+                {
+                    "n_trials": n_trials,
+                    "n_compared": n_compared,
+                    "entity_depths": list(proofs),
+                    "depth_is_lower_bound": True,
+                }
+            )
+            if depths:
+                depth = max(result.depth for result in depths)
+                details["depth_k"] = depth
+                details["depth_sampled"] = incomplete
+                details["depth_probes"] = sum(result.probes for result in depths)
+                if incomplete:
+                    details["depth_lower_bound"] = depth
+                ctx.evidence.set("lookahead_depth", depth)
+                ctx.evidence.set("lookahead_depth_sampled", incomplete)
+                ctx.evidence.set("lookahead_depth_probes", details["depth_probes"])
+            ctx.evidence.set("lookahead_depth_incomplete", True)
+            column = str(details["column"])
             return Finding(
                 code=self.code,
                 verdict=Verdict.LEAK,
                 title="Feature code reads rows after the cutoff",
                 message=(
-                    f"output row {json_time(first_time)!r}{entity_note} changed in "
-                    f"column {comparison.first_column!r} after altering rows after "
-                    f"cutoff {json_time(trial.cutoff)!r} with mode {trial.mode!r}"
+                    f"output row {details['first_ts']!r} changed in column {column!r} "
+                    f"after altering rows after cutoff {details['cutoff']!r} "
+                    f"with mode {details['mode']!r}; {len(proofs)} leaking scope(s)"
                 ),
                 evidence=Evidence(kind="perturbation", details=details, seed=ctx.seed),
                 fix=_FIX,
-                columns=(comparison.first_column,),
+                columns=(column,),
             )
 
         return Finding(
@@ -602,7 +659,8 @@ class LookaheadDetector:
             title="No look-ahead detected in feature code",
             message=(
                 f"checked {len(cutoffs)} cutoff(s) with {len(trials)} perturbation "
-                "trial(s); outputs at or before every cutoff were unchanged"
+                f"trial(s); compared {n_compared} rows; "
+                "outputs at or before every cutoff were unchanged"
             ),
             columns=keys,
         )

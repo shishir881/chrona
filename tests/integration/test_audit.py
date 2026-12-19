@@ -32,7 +32,7 @@ def identity(data: object) -> object:
         (polars_marker_frame(True), "polars"),
     ],
 )
-def test_leak_marker_is_detected(frame: object, backend: str) -> None:
+def test_leak_marker_is_detected(frame: object, backend: str, fake_detector: None) -> None:
     report = chrona.audit(frame, target="y", time="t", entity="entity")
     assert report.overall is Verdict.LEAK
     assert report.scope["backend"] == backend
@@ -92,7 +92,7 @@ def test_split_is_recorded() -> None:
     assert report.scope["split"] == {"train_rows": 4, "test_rows": 4}
 
 
-def test_detector_subset() -> None:
+def test_detector_subset(fake_detector: None) -> None:
     report = chrona.audit(
         pandas_frame(),
         target="y",
@@ -168,7 +168,7 @@ def test_measured_lookahead_depth_increases_required_gap(backend: str) -> None:
 
     # Default dispatch must run the depth producer before its consumer.
     report = chrona.audit(inputs.data, **kwargs, transform_fn=lead_shift)
-    assert report.scope["detectors_run"] == ["LK000", "LK101", "LK201", "LK202"]
+    assert report.scope["detectors_run"] == ["LK101", "LK201", "LK202"]
     assert report.scope["depth_measured"] is True
     assert report.scope["lookahead_depth"] == 1
     findings = {finding.code: finding for finding in report.findings}
@@ -199,3 +199,16 @@ def test_measured_lookahead_depth_increases_required_gap(backend: str) -> None:
     assert control.overall is Verdict.CLEAR
     assert control.scope["depth_measured"] is False
     assert all(finding.verdict is Verdict.CLEAR for finding in control.findings)
+
+
+def test_default_audit_ignores_fake_leak_marker() -> None:
+    report = chrona.audit(
+        pandas_marker_frame(True),
+        target="y",
+        time="t",
+        entity="entity",
+        split=(range(6), range(6, 12)),
+        transform_fn=identity,
+    )
+    assert report.overall is Verdict.CLEAR
+    assert all(finding.code != "LK000" for finding in report.findings)

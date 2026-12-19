@@ -26,3 +26,4 @@ jobs:
           python-version: "3.11"
       - run: uv sync --all-extras
       - run: uv run python -m benchmarks.run --mode full
+      - run: uv run python -m benchmarks.performance

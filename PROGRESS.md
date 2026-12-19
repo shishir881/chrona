@@ -3,31 +3,39 @@
 Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
-**Stage:** 1 — hardening
-**Micro-step:** H1 — complete (red expected)
-**Branch:** `stage-1/hardening`
-**Last gate:** green at step 16 (`make gate`): 386 tests, coverage 92.80%,
-benchmark recall 1.000, parity 1.000, determinism 1.000, max_s 2.031.
-Dedicated 20k × 50: pandas 19.701 s, polars 16.193 s.
-**Next turn:** say **next** for H2.
+**Stage:** 1 — hardening complete locally
+**Micro-step:** H8 — complete (hosted CI unverified)
+**Branch:** `stage-1/proof-core`
+**Last gate:** H8 (`make gate`): 400 tests, coverage 92.73%, fast recall 1.000,
+parity 1.000, determinism 1.000, max_s 3.662. Revalidated full grid: 720 unique
+observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
+determinism 1.000, max_s 17.751.
+Dedicated 20k × 50: pandas 23.980 s, polars 22.339 s.
+**Next turn:** say **next** to resume Stage 2, micro-step 18.
 
 ## Resume here
 
-The revised Chrona Agent build playbook (section 11, pages 31–34) requires
-Stage 1 hardening before LK102. Execute H2 only: declare detector dependencies
-and order selected detectors so LK101 runs before LK202 regardless of the
-caller-supplied order. Check the H2 regression on both backends. The H3 and H4
-regressions intentionally remain red until their respective steps.
-The Stage 2 recipe commit `e825daa` remains on `stage-2/declared-context`.
-After H8, integrate this branch into Stage 2 and resume micro-step 18.
+H1–H8 are complete locally on the existing Stage 1 branch. The initial full
+720-observation run revealed 18 pandas trailing-rolling panel control failures.
+Both rolling recipes now preserve feature/key association by sorting entity
+and time. All 144 affected observations were rerun; combined with 576 unchanged
+observations, the revalidated full grid meets every original threshold.
+Hosted GitHub Actions verification remains unconfirmed (HTTP 404). Local
+wheel installs with each single backend passed independently.
+
+The Stage 2 red recipe commit `e825daa` remains on `stage-2/declared-context`.
+Integrate the verified Stage 1 changes into Stage 2 before resuming LK102.
+Execute micro-step 18 only, adapting its recipe to the regime builder and
+following the isolated three-way comparison rule. Do not start step 19 until
+requested.
 
 ## Stage map
 
 | Stage | Scope | Gate 1/2/3 | Status |
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
-| 1 | LK101, LK201, LK202 | initial gate green; hardening pending | in progress |
-| 2 | LK102, LK103, LK203, LK204, LK205 | LK102 recipes red | paused |
+| 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
+| 2 | LK102, LK103, LK203, LK204, LK205 | LK102 recipes red | ready after integration |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -72,38 +80,34 @@ step list; each row is one turn.
 
 | # | Micro-step | State | Commit | Note |
 |---|---|---|---|---|
-| H1 | Regression tests for three correctness bugs on both backends | done (red) | this commit | [H1](docs/learn/H1-stage-1-regressions.md) |
-| H2 | Dependency-ordered detector execution | pending | — | — |
-| H3 | LK101 output keys and nonempty comparison, n_compared | pending | — | — |
-| H4 | Panel depth maximum, incomplete depth and LK202 semantics | pending | — | — |
-| H5 | Reproduce triggering altered trial before LEAK | pending | — | — |
-| H6 | Retire LK000 from product dispatch | pending | — | — |
-| H7 | Full regime grid, seeds, observation count and minimum | pending | — | — |
-| H8 | Gate, clean-install and nightly verification, CI performance timing (flag >25 s), Gate 1 report v2 | pending | — | — |
+| H1 | Regression tests for three correctness bugs on both backends | done (red) | 27274f9 | [H1](docs/learn/H1-stage-1-regressions.md) |
+| H2 | Dependency-ordered detector execution | done (local) | this commit | [H2](docs/learn/H2-dependency-order.md) |
+| H3 | LK101 output keys and nonempty comparison, n_compared | done (local) | this commit | [H3](docs/learn/H3-key-validation.md) |
+| H4 | Panel depth maximum, incomplete depth and LK202 semantics | done (local) | this commit | [H4](docs/learn/H4-panel-depth.md) |
+| H5 | Reproduce triggering altered trial before LEAK | done (local) | this commit | [H5](docs/learn/H5-repeat-proof.md) |
+| H6 | Retire LK000 from product dispatch | done (local) | this commit | [H6](docs/learn/H6-retire-fake.md) |
+| H7 | Full regime grid, seeds, observation count and minimum | done (local) | this commit | [H7](docs/learn/H7-full-grid.md) |
+| H8 | Gate, clean-install and nightly verification, CI performance timing (flag >25 s), Gate 1 report v2 | done (local; hosted unverified) | this commit | [H8](docs/learn/H8-stage1-gate-v2.md) |
 
-H4 also qualifies horizon-only CLEAR when LK101 did not run. Review the
-monotonicity and witness coverage assumptions in depth search during H4;
-report incomplete depth conservatively whenever an exact maximum cannot be
-established. H7 retains all existing thresholds and controls. H8 records any
-unverified external CI evidence.
+H4 qualifies horizon-only CLEAR when LK101 did not run. Witness-specific
+measurements are lower bounds even when their probe search is bracketed; LK202
+returns UNDETERMINED when the known lower bound is satisfied. H7 retains all
+existing thresholds and real controls. H8 records external CI evidence.
 
 ## Stage 2 micro-steps
 
 | # | Micro-step | State | Commit | Note |
 |---|---|---|---|---|
 | 17 | LK102 red recipes: train-only and all-data fit | done (red, Stage 2 branch) | e825daa | Stage 2 branch |
-| 18 | LK102 isolated three-way comparison and core tests | paused | — | — |
+| 18 | LK102 isolated three-way comparison and core tests | next | — | — |
 | 19 | LK102 torture fixtures, first differing step evidence, docs and benchmark | pending | — | — |
 
 ## Outstanding release work
 
-- Expand the declared benchmark regime grid. Both current modes run the same
-  12 recipes on two backends (24 observations), so the Stage 1 local gate
-  does not establish full horizon/frequency/panel coverage.
-- Retire LK000 from production dispatch while preserving foundation checks.
-- Propagate sampled LK101 depth qualification into LK202 findings and review
-  witness-specific depth limits against the documented contract.
+- Confirm hosted GitHub CI clean-install and nightly jobs, plus hosted timing.
 - Verify ADR-004 strict exit handling in the CLI release stage.
+- Ensure new Stage 2 recipes support full mode's regime builder and raise the
+  observation minimum as the real case registry grows.
 
 ## Log
 
@@ -341,6 +345,31 @@ unverified external CI evidence.
   mixed-depth panel reports depth 1 and LK202 CLEAR instead of depth 3 and LEAK.
 - Added H1–H8 to the tracker and recorded the branch decision in ADR-013.
 
+### H2–H8 — Stage 1 hardening (2026-12-18 to 2026-12-19)
+
+- Fast-forwarded H1 (`27274f9`) into `stage-1/proof-core` per the user's request.
+  All six original regression cases now pass. Panel evidence records A=1, B=3,
+  max depth 3 and LK202 LEAK at required gap four steps on both backends.
+- Added triggering-trial repetition, incomplete-depth qualification, removed
+  LK000 from production registration, and expanded the full benchmark.
+- Initial full gate: 720 observations, false alarms 18, recall 1.000,
+  parity 0.950, determinism 1.000. All discrepancies were pandas ten-entity
+  trailing rolling controls. The grouped rolling operation misassociated keys
+  and values on interleaved rows. Sorted both rolling recipes by entity/time,
+  preserving their window definitions, and verified direct per-entity values.
+- Reran all 144 observations of the affected rolling pair and revalidated
+  the entire 720-observation grid with 576 unchanged observations. All expected
+  verdicts match; false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
+  determinism 1.000, max_s 17.751. Original and replacement report files are
+  retained under `benchmarks/results/`; the combined `gate.json` records
+  provenance. Thresholds unchanged.
+- Final `make gate`: 400 passed, 92.73% coverage, fast gate max_s 3.662.
+  Standalone 20k × 50 timings pandas 23.980 s and polars 22.339 s passed.
+  Separate pandas-only and polars-only wheel installs passed real audits.
+- Hosted GitHub Actions check returned HTTP 404; hosted clean-install jobs,
+  nightly runs and hosted timing remain unverified. CI configurations now run
+  actual detector audits and time the standalone performance check.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -378,3 +407,6 @@ unverified external CI evidence.
 | **Integration check** | A public audit proving the actual LK101 measurement changes LK202’s required gap and finding. |
 | **Micro-step** | One small committed change with tests, a note, and a progress row. |
 | **Vacuous CLEAR** | A CLEAR verdict reached without comparing any relevant rows. |
+| **Dependency order** | Run a selected measurement producer before a selected detector that consumes it. |
+| **Depth incomplete** | A larger look-ahead depth remains possible; a gap satisfying the known lower bound cannot be certified. |
+| **Regime** | One combination of forecast horizon, sampling frequency and panel size, with its backend and seed recorded per observation. |

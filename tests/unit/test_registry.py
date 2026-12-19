@@ -7,10 +7,11 @@ import pytest
 from chrona.detectors.registry import _REGISTRY, all_detectors, get_detector, register
 
 
-def test_lk000_is_registered() -> None:
+def test_lk000_is_not_registered() -> None:
     codes = [detector.code for detector in all_detectors()]
-    assert "LK000" in codes
-    assert get_detector("LK000").code == "LK000"
+    assert "LK000" not in codes
+    with pytest.raises(KeyError):
+        get_detector("LK000")
 
 
 def test_unknown_detector() -> None:

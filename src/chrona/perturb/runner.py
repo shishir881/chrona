@@ -75,7 +75,7 @@ def run_deterministic(fn: Any, payload: Any, *, timeout_s: float) -> RunResult:
     first = run_once(fn, payload, timeout_s=timeout_s)
     if not first.ok:
         return first
-    second = run_once(fn, payload, timeout_s=timeout_s)
+    second = run_once(fn, payload, timeout_s=timeout_s - first.duration_s)
     if not second.ok:
         return second
     if canonical_fingerprint(first.value) != canonical_fingerprint(second.value):

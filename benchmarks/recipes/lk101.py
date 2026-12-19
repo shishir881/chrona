@@ -15,7 +15,7 @@ from typing import Any
 
 import narwhals as nw
 
-from benchmarks.base import Case, CaseInputs, synth_frame
+from benchmarks.base import Case, CaseInputs, Regime, synth_frame
 from chrona.report import Verdict
 
 ROWS = 24
@@ -29,57 +29,60 @@ def _select_feature(data: Any, feature: nw.Expr) -> Any:
 def lead_shift(data: Any) -> Any:
     """Leak: row t reads x from row t+1."""
 
-    return _select_feature(data, nw.col("x").shift(-1))
+    return _select_feature(data, nw.col("x").shift(-1).over("entity"))
 
 
 def lag_shift(data: Any) -> Any:
     """Control: row t reads x from row t-1 only."""
 
-    return _select_feature(data, nw.col("x").shift(1))
+    return _select_feature(data, nw.col("x").shift(1).over("entity"))
+
+
+def _rolling(data: Any, *, center: bool) -> Any:
+    # Grouped rolling requires contiguous, time-ordered entities on both
+    # backends. Keep keys attached to their corresponding feature rows.
+    frame = nw.from_native(data).sort(["entity", "t"])
+    feature = nw.col("x").rolling_mean(window_size=5, min_samples=1, center=center).over("entity")
+    return frame.select("entity", "t", feature.alias("feature")).to_native()
 
 
 def centered_rolling(data: Any) -> Any:
     """Leak: a centered window reads future x values."""
 
-    return _select_feature(
-        data,
-        nw.col("x").rolling_mean(window_size=5, min_samples=1, center=True),
-    )
+    return _rolling(data, center=True)
 
 
 def trailing_rolling(data: Any) -> Any:
     """Control: a trailing window reads current and past x only."""
 
-    return _select_feature(
-        data,
-        nw.col("x").rolling_mean(window_size=5, min_samples=1, center=False),
-    )
+    return _rolling(data, center=False)
 
 
 def global_mean(data: Any) -> Any:
     """Leak: the mean is computed over the whole series, including the future."""
 
     x = nw.col("x")
-    return _select_feature(data, x - x.mean())
+    return _select_feature(data, x - x.mean().over("entity"))
 
 
 def causal_mean(data: Any) -> Any:
     """Control: the expanding mean uses only current and earlier rows."""
 
     x = nw.col("x")
-    return _select_feature(data, x - x.cum_sum() / x.cum_count())
+    return _select_feature(data, x - (x.cum_sum() / x.cum_count()).over("entity"))
 
 
 def _build(*, case_id: str, leak: bool, transform_fn: Any) -> Case:
-    def build(seed: int, backend: str) -> CaseInputs:
+    def build(seed: int, backend: str, regime: Regime | None = None) -> CaseInputs:
         del seed
         return CaseInputs(
-            data=synth_frame(backend, rows=ROWS, entities=("A",)),
+            data=synth_frame(backend, rows=ROWS, entities=("A",), regime=regime),
             kwargs={
                 "target": "y",
                 "time": "t",
                 "entity": "entity",
                 "transform_fn": transform_fn,
+                "horizon": 1 if regime is None else regime.horizon,
             },
         )
 
@@ -89,6 +92,7 @@ def _build(*, case_id: str, leak: bool, transform_fn: Any) -> Case:
         kind="leak" if leak else "control",
         expected=Verdict.LEAK if leak else Verdict.CLEAR,
         build=build,
+        build_regime=build,
     )
 
 

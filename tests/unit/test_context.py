@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from tests.fake_detector import FakeDetector
 
 from chrona.context import AuditContext, EvidenceStore, FittedPipeline, SplitIndices
-from chrona.detectors.lk000_fake import FakeDetector
 
 
 def test_split_indices_accepts_positions() -> None:

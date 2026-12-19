@@ -119,6 +119,7 @@ class GapDetector:
     code: ClassVar[str] = "LK202"
     requires: ClassVar[frozenset[str]] = frozenset({"split", "time"})
     can_leak: ClassVar[bool] = True
+    depends_on: ClassVar[frozenset[str]] = frozenset({"LK101"})
 
     def run(self, ctx: AuditContext) -> Finding:
         failure = precheck(
@@ -150,6 +151,10 @@ class GapDetector:
                 "Stored look-ahead depth is invalid",
                 message=f"lookahead_depth={raw_depth!r}",
             )
+        incomplete = bool(
+            ctx.evidence.get("lookahead_depth_incomplete", False)
+            or ctx.evidence.get("lookahead_depth_sampled", False)
+        )
         required_steps = ctx.horizon + depth
 
         frame = ctx.frame
@@ -234,6 +239,7 @@ class GapDetector:
                 "horizon": ctx.horizon,
                 "depth": depth,
                 "depth_measured": depth_measured,
+                "depth_is_lower_bound": incomplete,
                 "step": _encode_gap(step),
                 "train_rows": train_count,
                 "test_rows": test_count,
@@ -247,6 +253,8 @@ class GapDetector:
             )
             if not depth_measured:
                 message += "; look-ahead depth was not measured (assumed 0)"
+            if incomplete:
+                message += "; required gap is a confirmed lower bound"
             evidence_columns = (ctx.time,) if ctx.entity is None else (ctx.time, ctx.entity)
             return Finding(
                 code=self.code,
@@ -288,12 +296,24 @@ class GapDetector:
                 columns=(ctx.time,) if ctx.entity is None else (ctx.time, ctx.entity),
             )
 
+        if incomplete:
+            return undetermined(
+                self.code,
+                Reason.DEPTH_INCOMPLETE,
+                "Look-ahead depth is incomplete",
+                message=(
+                    "The measured gap meets the known lower bound, "
+                    "but a larger depth may require a larger gap."
+                ),
+                columns=(ctx.time,),
+            )
+
         assert checked
         worst = min(checked, key=lambda item: item[1] - item[2])
         depth_note = (
             f"look-ahead depth {depth} measured"
             if depth_measured
-            else "look-ahead depth was not measured (assumed 0)"
+            else "horizon-only check; look-ahead depth was not measured (assumed 0)"
         )
         return Finding(
             code=self.code,

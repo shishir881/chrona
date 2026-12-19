@@ -22,12 +22,24 @@ class CaseInputs:
 
 
 @dataclass(frozen=True)
+class Regime:
+    horizon: int
+    freq: str
+    panel: str
+
+    @property
+    def entities(self) -> tuple[str, ...]:
+        return ("A",) if self.panel == "single" else tuple(f"E{i}" for i in range(10))
+
+
+@dataclass(frozen=True)
 class Case:
     id: str
     detector: str
     kind: CaseKind
     expected: Verdict
     build: Callable[[int, str], CaseInputs]
+    build_regime: Callable[[int, str, Regime], CaseInputs] | None = None
 
 
 REGIMES: dict[str, tuple[Any, ...]] = {
@@ -44,14 +56,23 @@ def synth_frame(
     rows: int = 24,
     entities: tuple[str, ...] = ("A",),
     leak_marker: bool = False,
+    regime: Regime | None = None,
+    duplicate_boundary: bool = False,
 ) -> Any:
     """Build a small deterministic frame on the requested backend."""
 
     from datetime import datetime, timedelta
 
     start = datetime(2024, 1, 1)
+    if regime is not None:
+        entities = regime.entities
+        rows *= len(entities)
+    step = timedelta(days=1) if regime is not None and regime.freq == "D" else timedelta(hours=1)
+    indices = [index // len(entities) if regime is not None else index for index in range(rows)]
+    if duplicate_boundary:
+        indices = [index if index < 12 else index - 1 for index in indices]
     data: dict[str, list[Any]] = {
-        "t": [start + timedelta(hours=index) for index in range(rows)],
+        "t": [start + index * step for index in indices],
         "y": [float((index * 7) % 11) for index in range(rows)],
         "x": [float(index) for index in range(rows)],
         "entity": [entities[index % len(entities)] for index in range(rows)],

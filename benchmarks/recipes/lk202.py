@@ -12,7 +12,7 @@ depth-3 integration case arrives in micro-step 16.
 
 from __future__ import annotations
 
-from benchmarks.base import Case, CaseInputs, synth_frame
+from benchmarks.base import Case, CaseInputs, Regime, synth_frame
 from chrona.context import SplitIndices
 from chrona.report import Verdict
 
@@ -24,8 +24,30 @@ CONTROL_TEST = tuple(range(14, 24))  # starts 14:00, gap 3h
 
 
 def _build(*, control: bool) -> Case:
-    def build(seed: int, backend: str) -> CaseInputs:
+    def build(seed: int, backend: str, regime: Regime | None = None) -> CaseInputs:
         del seed
+        if regime is not None:
+            n_entities = len(regime.entities)
+            horizon = regime.horizon
+            # A one-step horizon needs equal boundary timestamps to create a
+            # too-short gap. Both cases retain the duplicate in the input.
+            duplicate = horizon == 1
+            rows = 48
+            start_test = (13 if duplicate else 11 + horizon) if control else 12
+            data = synth_frame(backend, rows=rows, regime=regime, duplicate_boundary=duplicate)
+            return CaseInputs(
+                data=data,
+                kwargs={
+                    "target": "y",
+                    "time": "t",
+                    "entity": "entity",
+                    "horizon": horizon,
+                    "split": SplitIndices.from_positions(
+                        range(12 * n_entities),
+                        range(start_test * n_entities, rows * n_entities),
+                    ),
+                },
+            )
         return CaseInputs(
             data=synth_frame(backend, rows=ROWS, entities=("A",)),
             kwargs={
@@ -47,6 +69,7 @@ def _build(*, control: bool) -> Case:
         kind="control" if control else "leak",
         expected=Verdict.CLEAR if control else Verdict.LEAK,
         build=build,
+        build_regime=build,
     )
 
 

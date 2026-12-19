@@ -237,3 +237,59 @@ The full gate is expected to remain red until all regressions are resolved.
 **Consequences.** Stage 1 can be reverified without the deliberately failing
 Stage 2 recipe. The prior commit remains available. No gate thresholds or
 existing honest controls are weakened.
+
+
+---
+
+## ADR-014 — Consolidated Stage 1 hardening and depth qualification
+
+**Context.** The user requested H2–H8 in one session on the existing
+`stage-1/proof-core` branch. The H1 branch was fast-forwarded into it. A search
+for the first changed output cell per entity and finite perturbations cannot
+prove a global maximum depth for arbitrary transform code, even if binary
+search brackets the dependency of each witnessed cell.
+
+**Decision.** Perform H2–H8 on the existing Stage 1 branch and retain the Stage
+2 red recipe commit separately. LK202 declares its optional dependency on
+LK101. LK101 verifies every output key against the input, requires a nonempty
+prefix, repeats a triggering alteration and obtains a depth witness for each
+leaking entity. Depth probes repeat their outputs within the remaining budget.
+Report the maximum witnessed depth and mark it as a lower bound; an LK202 gap
+that fails this bound is LEAK, while one that meets it is UNDETERMINED with
+`depth_incomplete`. A horizon-only check when LK101 did not run explicitly
+states its scope. This conservatively extends ADR-003 and ADR-004. When LK101
+completes CLEAR, LK202 may compare the horizon against the observed gap.
+
+**Consequences.** Even an apparently exact witness depth cannot silently
+certify an insufficient gap. The finite witness search has explicitly bounded
+proof coverage. LK000 is a fixture only; full mode requires at least 720
+observations (10 real cases × 3 horizons × 2 frequencies × 2 panel sizes × 2
+backends × 3 seeds). Fast mode requires 20 observations. Existing numerical
+thresholds remain unchanged. CI times the 20k × 50 control and flags >25 s,
+with the original strict 30 s threshold retained.
+
+---
+
+## ADR-015 — Rolling panel recipe key ordering discovered by the full gate
+
+**Context.** The initial 720-observation full gate returned 18 false alarms,
+all pandas ten-entity trailing rolling controls, and parity 0.950. Applying
+the recipe directly showed mismatched features and keys: entity E0's first
+seven trailing means were `[0, 80, 180, 41, 141, 12, 102]` instead of
+`[0, 5, 10, 15, 20, 30, 40]`. The grouped Narwhals rolling expression used
+interleaved input rows. Altering future rows genuinely changed output values
+attached to early keys; LK101 correctly reported that dependency.
+
+**Decision.** Sort by `(entity, time)` before both centered and trailing
+rolling computations. Keep the original five-row window and `min_samples=1`;
+the only difference in the pair remains the `center` argument. Assert actual
+feature values against independently computed per-entity means on both
+backends. Rerun all 144 regime/backend/seed observations for the pair. The other
+576 observations came from the same full run, using identical recipes and
+production code, and can be retained in the combined full-grid report with
+explicit provenance. Preserve the red run for review.
+
+**Consequences.** Fixes the faulty honest control while retaining the leakage
+recipe's centered window and every declared regime. No detector behavior,
+comparison tolerance, or existing numerical gate threshold is changed to
+make this result pass. The report discloses the incremental revalidation.

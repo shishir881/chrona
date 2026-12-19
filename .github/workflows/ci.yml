@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -55,6 +56,7 @@ jobs:
           python-version: "3.11"
       - run: uv sync --all-extras
       - run: make bench
+      - run: uv run python -m benchmarks.performance
 
   clean-install:
     name: Clean install (${{ matrix.backend }} only)
@@ -78,10 +80,13 @@ jobs:
         run: |
           .clean/bin/python - <<'PY'
           import os
+          import importlib.util
 
           import chrona
 
           backend = os.environ["CHRONA_BACKEND"]
+          other = "polars" if backend == "pandas" else "pandas"
+          assert importlib.util.find_spec(other) is None
           if backend == "pandas":
               import pandas as pd
 
@@ -100,7 +105,12 @@ jobs:
                   ), "y": list(range(6))}
               )
 
-          report = chrona.audit(frame, target="y", time="t")
+          report = chrona.audit(
+              frame, target="y", time="t", split=(range(3), range(3, 6)),
+              transform_fn=lambda data: data, detectors=["LK101", "LK201", "LK202"],
+          )
+          assert report.overall is chrona.Verdict.CLEAR, report.to_text()
+          assert {f.code for f in report.findings} == {"LK101", "LK201", "LK202"}
           assert report.scope["backend"] == backend
           print(chrona.__version__, backend, report.overall)
           PY
