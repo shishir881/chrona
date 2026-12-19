@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import math
 from typing import Any, ClassVar
 
 import numpy as np
 from sklearn.base import clone  # type: ignore[import-untyped]
+from sklearn.pipeline import Pipeline  # type: ignore[import-untyped]
 
 from chrona.backends._common import canonical_fingerprint, is_missing, values_equal
 from chrona.backends.frames import Frame
@@ -28,6 +30,16 @@ def _unsupported(message: str) -> Finding:
     )
 
 
+class _OutputAlignmentError(ValueError):
+    """A successfully returned transform output cannot be compared."""
+
+
+def _scalar(value: Any) -> Any:
+    if isinstance(value, np.generic):
+        value = value.item()
+    return None if is_missing(value) else value
+
+
 def _output(value: Any, rows: int) -> dict[str, Any]:
     """Materialize positional transformer output with compatible column labels."""
     if type(value).__module__.split(".")[0] in {"pandas", "polars"}:
@@ -37,7 +49,9 @@ def _output(value: Any, rows: int) -> dict[str, Any]:
     else:
         if type(value).__module__.startswith("scipy.sparse"):
             value = value.toarray()
-        array = np.asarray(value)
+        array = value if isinstance(value, np.ndarray) else np.asarray(value, dtype=object)
+        if array.dtype.kind in {"M", "m"}:
+            raise ValueError("temporal transformer output is unsupported")
         if array.ndim == 1:
             array = array.reshape(-1, 1)
         if array.ndim != 2:
@@ -48,9 +62,18 @@ def _output(value: Any, rows: int) -> dict[str, Any]:
         raise ValueError(
             "transform output must have one row per test input and at least one column"
         )
+    matrix = [[_scalar(value) for value in row] for row in matrix]
     if any(not isinstance(v, str | int | float | bool | None) for row in matrix for v in row):
         raise ValueError("transform output contains unsupported scalar values")
     return {"columns": columns, "values": matrix}
+
+
+def _transform_output(estimator: Any, x_test: Any, rows: int) -> dict[str, Any]:
+    raw = estimator.transform(copy.deepcopy(x_test))
+    try:
+        return _output(raw, rows)
+    except (TypeError, ValueError) as exc:
+        raise _OutputAlignmentError(str(exc)) from exc
 
 
 def _refit_outputs(
@@ -78,20 +101,38 @@ def _refit_outputs(
     x_train = frame.take(train).feature_input(columns, named=names is not None)
     x_all = frame.take(sorted((*train, *test))).feature_input(columns, named=names is not None)
     x_test = frame.take(test).feature_input(columns, named=names is not None)
-    user = pipeline.transform(copy.deepcopy(x_test))
-    train_ref.fit(x_train)
-    all_ref.fit(x_all)
-    a = train_ref.transform(copy.deepcopy(x_test))
-    b = all_ref.transform(copy.deepcopy(x_test))
+    estimators = (pipeline, train_ref, all_ref)
+    # Preserve fitted snapshots for independent prefix transforms if a
+    # multi-step LEAK is proved. Some transformers mutate state in transform.
+    multi_step = isinstance(pipeline, Pipeline) and len(pipeline.steps) > 1
     try:
-        outputs = [_output(value, len(test)) for value in (user, a, b)]
-    except (TypeError, ValueError) as exc:
+        user = _transform_output(
+            copy.deepcopy(pipeline) if multi_step else pipeline, x_test, len(test)
+        )
+        train_ref.fit(x_train)
+        a = _transform_output(
+            copy.deepcopy(train_ref) if multi_step else train_ref, x_test, len(test)
+        )
+        all_ref.fit(x_all)
+        b = _transform_output(copy.deepcopy(all_ref) if multi_step else all_ref, x_test, len(test))
+    except _OutputAlignmentError as exc:
         return {"invalid": str(exc)}
-    return {
-        "outputs": outputs,
-        "features": [str(c) for c in columns],
-        "steps": [str(name) for name, _ in getattr(pipeline, "steps", ())],
-    }
+    outputs = [user, a, b]
+    steps = (
+        [str(name) for name, _ in pipeline.steps]
+        if isinstance(pipeline, Pipeline)
+        else [type(pipeline).__name__]
+    )
+    data = {"outputs": outputs, "features": [str(c) for c in columns], "steps": steps}
+    user, a, b = outputs
+    if (
+        user["columns"] == a["columns"] == b["columns"]
+        and not _same_output(a, b)
+        and not _same_output(user, a)
+        and _same_output(user, b)
+    ):
+        data["step_evidence"] = _step_evidence(estimators, steps, x_test, len(test), outputs)
+    return data
 
 
 def _output_hash(output: dict[str, Any]) -> str:
@@ -112,6 +153,50 @@ def _first_difference(left: dict[str, Any], right: dict[str, Any]) -> tuple[int,
             ):
                 return row, col
     return None
+
+
+def _same_output(left: dict[str, Any], right: dict[str, Any]) -> bool:
+    return left["columns"] == right["columns"] and _first_difference(left, right) is None
+
+
+def _step_evidence(
+    estimators: tuple[Any, Any, Any],
+    steps: list[str],
+    x_test: Any,
+    rows: int,
+    full_outputs: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Find the earliest prefix with observed user/train output divergence.
+
+    Prefix equality locates the divergence, not the historical fit subset of
+    that individual step. The complete pipeline remains the verdict oracle.
+    """
+    for index, name in enumerate(steps, start=1):
+        if index == len(steps):
+            user, train, all_data = full_outputs
+        else:
+            try:
+                user, train, all_data = [
+                    _transform_output(copy.deepcopy(est[:index]), x_test, rows)
+                    for est in estimators
+                ]
+            except _OutputAlignmentError as exc:
+                return {"first_differing_step": None, "step_attribution_error": str(exc)}
+        if not _same_output(user, train):
+            return {
+                "first_differing_step": name,
+                "first_differing_step_matches_all_data": _same_output(user, all_data),
+                "step_user_hash": _output_hash(user),
+                "step_train_hash": _output_hash(train),
+                "step_all_data_hash": _output_hash(all_data),
+            }
+    return {"first_differing_step": None, "step_attribution_error": "no differing prefix located"}
+
+
+def _evidence_value(value: Any) -> Any:
+    if isinstance(value, float) and math.isinf(value):
+        return "+inf" if value > 0 else "-inf"
+    return json_key(value)
 
 
 @register
@@ -193,12 +278,13 @@ class FitOrderDetector:
                     "all_data_hash": _output_hash(all_data),
                     "test_position": ctx.split.test[row],
                     "output_column": user["columns"][column],
-                    "user_value": json_key(user["values"][row][column]),
-                    "train_value": json_key(train["values"][row][column]),
-                    "all_data_value": json_key(all_data["values"][row][column]),
+                    "user_value": _evidence_value(user["values"][row][column]),
+                    "train_value": _evidence_value(train["values"][row][column]),
+                    "all_data_value": _evidence_value(all_data["values"][row][column]),
                     "step_names": data["steps"],
                     "train_rows": len(ctx.split.train),
                     "test_rows": len(ctx.split.test),
+                    **data["step_evidence"],
                 },
             ),
             fix="Fit the transformer on training rows only, then transform the test rows.",

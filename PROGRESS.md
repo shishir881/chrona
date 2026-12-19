@@ -4,25 +4,24 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 2 — declared-context detectors
-**Micro-step:** 18 — complete
+**Micro-step:** 19 — complete
 **Branch:** `stage-2/declared-context`
-**Last gate:** step 18 (`make gate`): 420 tests, coverage 90.57%, 24 fast
+**Last gate:** step 19 (`make gate`): 459 tests, coverage 92.90%, 28 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 5.951. Targeted LK102 full grid: 144 observations,
-all expected verdicts, parity 1.000, determinism 1.000, max_s 5.956.
-**Next turn:** say **next** for micro-step 19.
+determinism 1.000, max_s 3.310. Targeted LK102 full grid: 288 observations,
+all expected verdicts, parity 1.000, determinism 1.000, max_s 3.143.
+**Next turn:** say **next** for micro-step 20.
 
 ## Resume here
 
-Execute micro-step 19 only. Add the playbook's imputer leak/control pair and
-its full-regime builder, implement first differing step evidence for multi-step
-pipelines, add the LK102 torture fixtures and detector docs, and run the gate.
-Include focused worker-helper tests to cover output normalization, independent
-clones and failure handling; isolated worker coverage is not reflected in the
-current parent-process report (LK102 50%, total 90.57%). Retain the verdict
-thresholds and update the minimum observation count for newly registered
-recipes. The Stage 1 integration merge is `dc38956`. Hosted CI verification
-remains unconfirmed (HTTP 404).
+LK102 is complete on the Stage 2 branch, including scaler and imputer recipes,
+step attribution, torture fixtures and detector documentation. Execute
+micro-step 20 only: add LK103 publication-lag red recipe pairs for origin and
+target rows using the playbook's required lag rules. Register full-regime
+builders and update the minimum observation counts as the registry grows.
+Run the targeted LK103 benchmark and record the expected unknown-detector
+failure before implementing LK103. Hosted CI verification remains unconfirmed
+(HTTP 404).
 
 ## Stage map
 
@@ -30,7 +29,7 @@ remains unconfirmed (HTTP 404).
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
-| 2 | LK102, LK103, LK203, LK204, LK205 | LK102 core green (fast + targeted full) | in progress |
+| 2 | LK102, LK103, LK203, LK204, LK205 | LK102 complete (fast + targeted full green) | in progress |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -95,7 +94,10 @@ existing thresholds and real controls. H8 records external CI evidence.
 |---|---|---|---|---|
 | 17 | LK102 red recipes: train-only and all-data fit | done (red) | e825daa | [17](docs/learn/17-lk102-red-recipes.md) |
 | 18 | LK102 isolated three-way comparison and core tests | done | this commit | [18](docs/learn/18-lk102-detector.md) |
-| 19 | LK102 imputer recipe pair, torture fixtures, first differing step evidence, docs and benchmark | next | — | — |
+| 19 | LK102 imputer recipe pair, torture fixtures, first differing step evidence, docs and benchmark | done | this commit | [19](docs/learn/19-lk102-torture-docs.md) |
+| 20 | LK103 publication-lag red recipes, origin and target semantics | next | — | — |
+| 21 | LK103 detector and core tests | pending | — | — |
+| 22 | LK103 torture fixtures, documentation and benchmark | pending | — | — |
 
 ## Outstanding release work
 
@@ -390,6 +392,23 @@ existing thresholds and real controls. H8 records external CI evidence.
 - Targeted full LK102: 144 observations, all expected verdicts, max_s 5.956;
   the report is preserved in `benchmarks/results/gate-lk102-step18.json`.
 
+### 19 — LK102 torture, step evidence and docs (2026-12-19)
+
+- Added the mean-imputer recipe pair and red attribution tests. Six tests
+  initially failed because `first_differing_step` was absent; all passed after
+  implementing independent prefix comparisons on fitted snapshots.
+- Added 39 tests for imputer and multi-step proofs, seeded/unseeded refits,
+  sparse categorical outputs, unsorted rows, one-row test sets, passthrough
+  stages, unsupported intermediate outputs and worker contracts.
+- Prefix attribution records the first observed user/train divergence and
+  whether that prefix matches all-data; the full output remains the oracle.
+  Documented this in ADR-017 and `docs/detectors/lk102.md`.
+- `make gate`: 459 tests, 92.90% coverage (LK102 92%), 28 fast observations,
+  false alarms 0, recall 1.000, undetermined 0.000, parity 1.000, determinism
+  1.000, max_s 3.310. Targeted full LK102: 288 actual observations, all expected
+  verdicts, max_s 3.143. Report retained in
+  `benchmarks/results/gate-lk102-step19.json`.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -431,3 +450,4 @@ existing thresholds and real controls. H8 records external CI evidence.
 | **Depth incomplete** | A larger look-ahead depth remains possible; a gap satisfying the known lower bound cannot be certified. |
 | **Regime** | One combination of forecast horizon, sampling frequency and panel size, with its backend and seed recorded per observation. |
 | **Fit-order reference** | Output of a cloned pipeline refitted on train-only or train+test rows, compared with the supplied fitted pipeline. |
+| **Prefix attribution** | First pipeline stage where the actual fitted prefix output differs from the train-only reference; full-pipeline comparison determines LK102 verdict. |

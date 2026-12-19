@@ -12,7 +12,7 @@ Each page must state:
 | Code | Page | Stage |
 |---|---|---|
 | LK101 | [lk101.md](lk101.md) — look-ahead in feature code | 1 |
-| LK102 | fit order | 2 |
+| LK102 | [lk102.md](lk102.md) — fit order | 2 |
 | LK103 | publication lag | 2 |
 | LK201 | [lk201.md](lk201.md) — temporal order of split | 1 |
 | LK202 | [lk202.md](lk202.md) — gap / embargo | 1 |

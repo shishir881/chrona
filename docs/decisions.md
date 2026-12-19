@@ -325,3 +325,32 @@ subsets. Hashes and the first differing cell identify the refit proof; step-name
 metadata is available for detailed multi-step attribution in micro-step 19.
 The expanded benchmark minimum is 864 full observations and 24 fast observations
 for the 12 real cases. Original verdict thresholds are unchanged.
+
+
+---
+
+## ADR-017 — LK102 multi-step fit-order evidence
+
+**Context.** A complete user pipeline may match the all-data reference while
+some earlier steps match the train-only reference, or while different upstream
+states produce the same final output. Comparing individual fit parameters is
+not sufficient to establish an observable dependency.
+
+**Decision.** Keep the complete three-way output comparison as the verdict
+oracle. For a proven LEAK, compare ordered sklearn pipeline prefixes on the
+same test rows using independent copies of fitted states, and record the first
+prefix that differs from the train-only reference. Include its name, three
+output hashes, and whether the user prefix also matches the all-data prefix.
+A standalone transformer has one step identified by its class. If a prefix
+output cannot be normalized, report unavailable attribution with an explicit
+reason while retaining the independently reproducible full-output LEAK.
+Normalize missing values consistently, preserve boolean/string distinctions,
+and reject unsupported output shapes or types. All transforms and attribution
+execute in the repeated isolated worker computation.
+
+**Consequences.** Attribution identifies an observable divergence, which may
+include downstream effects or a different upstream fit subset; it does not
+claim historical membership of each individual step. The mean-imputer recipe
+pair adds two real cases, so the minimum fast and full observation counts become
+28 and 1008 respectively. The original numerical verdict thresholds are
+unchanged.
