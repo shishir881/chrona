@@ -33,6 +33,10 @@ stay comparable across stages.
 - [21 — Unpublished-window perturbation proof](21-lk103-detector.md)
 - [22 — Publication-lag torture tests and documentation](22-lk103-torture-docs.md)
 
+### LK101 — follow-up correction
+
+- [23 — Schema-preserving look-ahead](23-lk101-schema-preservation.md)
+
 The [Stage 2 micro-step table](../../PROGRESS.md#stage-2-micro-steps) records
 completed commits and notes. [Resume here](../../PROGRESS.md#resume-here)
 identifies the next step.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -390,3 +391,51 @@ def test_no_future_times_records_depth_zero(
     assert finding.evidence.details["depth_sampled"] is False
     assert report.scope["lookahead_depth"] == 0
     assert report.scope["depth_measured"] is True
+
+
+def dtype_feature(data: Any) -> Any:
+    frame = nw.from_native(data)
+    return _select_feature(data, nw.lit(str(frame.schema["x"])))
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_integer_dtype_is_not_a_lookahead_witness(backend: str) -> None:
+    data = _frame(backend)
+    if backend == "pandas":
+        data["x"] = data["x"].astype("int64")
+    else:
+        data = data.with_columns(pl.col("x").cast(pl.Int64))
+    assert _audit(data, dtype_feature).overall is Verdict.CLEAR
+    assert _audit(data, lead_shift).overall is Verdict.LEAK
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_nonempty_unalterable_windows_are_undetermined(backend: str) -> None:
+    data = _frame(backend)
+    if backend == "pandas":
+        data[["x", "y"]] = float("nan")
+    else:
+        data = data.with_columns(pl.lit(float("nan")).alias("x"), pl.lit(float("nan")).alias("y"))
+    report = _audit(data, lag_shift)
+    assert report.overall is Verdict.UNDETERMINED
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_ineffective_depth_probe_preserves_original_witness(
+    backend: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = lk101_module.alter_at_cutoffs
+
+    def ineffective_depth(*args: Any, **kwargs: Any) -> Any:
+        trials = original(*args, **kwargs)
+        if "modes" in kwargs:
+            return tuple(replace(trial, changed_columns=()) for trial in trials)
+        return trials
+
+    monkeypatch.setattr(lk101_module, "alter_at_cutoffs", ineffective_depth)
+    report = _audit(_frame(backend), lead_shift)
+    finding = report.findings[0]
+    assert finding.verdict is Verdict.LEAK
+    assert finding.evidence is not None
+    assert "ineffective alterations" in finding.evidence.details["depth_error"]
+    assert report.scope["depth_measured"] is False

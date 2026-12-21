@@ -4,26 +4,22 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 2 — declared-context detectors
-**Micro-step:** 22 — complete
+**Micro-step:** 23 — complete
 **Branch:** `stage-2/declared-context`
-**Last gate:** step 22 (`make gate`): 555 tests, coverage 92.62%, 36 fast
+**Last gate:** step 23 (`make gate`): 561 tests, coverage 92.22%, 36 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 7.197. Targeted LK103 full grid: 288 observations,
-all expected verdicts, parity 1.000, determinism 1.000, max_s 7.760.
-**Next turn:** say **next** for micro-step 23.
+determinism 1.000, max_s 6.608. Targeted LK101 fast: 12 observations,
+all expected verdicts, max_s 6.511. Representative ten-entity hourly/daily
+panels: 24 observations, all expected verdicts, max_s 12.558. Runtime cap: pandas 23.370 s, polars 18.482 s.
+**Next turn:** say **next** for micro-step 24.
 
 ## Resume here
 
-Execute micro-step 23 only: reproduce and correct the verified LK101 dtype-only
-false LEAK (pandas integer-to-float missing-value mode; polars CLEAR). Use a
-schema-preserving perturbation contract, including outside-window values and
-scalar representations, while preserving valid LK101 look-ahead witnesses.
-Apply the same validity rule to depth probes; distinguish invalid alterations
-from a genuine negative probe. Add both-backend regression tests, qualify
-incomplete depth conservatively and ensure nonempty unchecked windows cannot
-silently become CLEAR. Run the targeted benchmark, representative panel
-regimes, dedicated 20k × 50 performance check and `make gate`. Retain all
-original thresholds, write the note, commit and stop. LK102 and LK103 are
+Execute micro-step 24 only: write the LK203 entity-overlap recipe and honest
+control for the declared `new_entities` goal, with full regime support. Check
+the recipe construction on both backends and run the targeted expected-red
+benchmark before implementing the detector. Write the learning note, update
+the tracker, commit and stop. LK102, LK103 and the LK101 correction are
 complete; hosted CI verification remains unconfirmed (HTTP 404).
 
 ## Stage map
@@ -32,7 +28,7 @@ complete; hosted CI verification remains unconfirmed (HTTP 404).
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
-| 2 | LK102, LK103, LK203, LK204, LK205 | LK102 and LK103 complete; LK101 follow-up pending | in progress |
+| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103 and LK101 follow-up complete | in progress |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -100,15 +96,14 @@ existing thresholds and real controls. H8 records external CI evidence.
 | 19 | LK102 imputer recipe pair, torture fixtures, first differing step evidence, docs and benchmark | done | 8d655ba | [19](docs/learn/19-lk102-torture-docs.md) |
 | 20 | LK103 publication-lag red recipes, origin and target semantics | done (red) | 2f26dd8 | [20](docs/learn/20-lk103-red-recipes.md) |
 | 21 | LK103 detector and core tests | done | efaba46 | [21](docs/learn/21-lk103-detector.md) |
-| 22 | LK103 torture fixtures, documentation and benchmark | done | this commit | [22](docs/learn/22-lk103-torture-docs.md) |
-| 23 | LK101 schema-preserving perturbation regression and correction | next | — | — |
+| 22 | LK103 torture fixtures, documentation and benchmark | done | b50f578 | [22](docs/learn/22-lk103-torture-docs.md) |
+| 23 | LK101 schema-preserving perturbation regression and correction | done | this commit | [23](docs/learn/23-lk101-schema-preservation.md) |
+| 24 | LK203 entity overlap red recipe and honest control | next | — | — |
 
 ## Outstanding release work
 
 - Confirm hosted GitHub CI clean-install and nightly jobs, plus hosted timing.
 - Verify ADR-004 strict exit handling in the CLI release stage.
-- Fix verified LK101 dtype-only false LEAK (pandas missing-mode integer cast;
-  polars CLEAR), scheduled as step 23 before further detector development.
 - Ensure new Stage 2 recipes support full mode's regime builder and raise the
   observation minimum as the real case registry grows.
 
@@ -465,6 +460,26 @@ existing thresholds and real controls. H8 records external CI evidence.
   max_s 7.197. Targeted full LK103: 288 observations, all expected verdicts,
   max_s 7.760. Report retained in `benchmarks/results/gate-lk103-step22.json`.
 
+### 23 — LK101 schema preservation (2026-12-21)
+
+- Reproduced three failing regression cases: a pandas dtype-only false LEAK
+  and unalterable-window false CLEAR on both backends. Restore invalid or
+  ineffective columns while preserving valid changes to future values.
+- Require at least one effective trial per nonempty cutoff window and an
+  effective change to each witness column for a valid depth probe. A failed
+  depth probe leaves the original proof intact. ADR-021 records the contract.
+- Six new cases passed. Polars categorical checks use physical codes,
+  resolving the initial torture-test compatibility failure.
+- `make gate`: 561 passed, coverage 92.22%, 36 observations, false alarms 0,
+  recall 1.000, undetermined 0.000, parity 1.000, determinism 1.000, max_s 6.608.
+  Targeted LK101 fast: 12 observations, all expected verdicts, max_s 6.511.
+  Representative ten-entity panels (horizon 1 hourly and 24 daily): 24
+  observations, all expected verdicts, parity and determinism 1.000,
+  max_s 12.558. Reports retained in `benchmarks/results/gate-step23.json`,
+  `gate-lk101-step23.json` and `gate-lk101-step23-panel.json`.
+- Dedicated performance cap: pandas 23.370 s, polars 18.482 s, both under
+  30 s. The earlier pandas run (28.205 s) triggered the 25 s review flag.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -509,3 +524,4 @@ existing thresholds and real controls. H8 records external CI evidence.
 | **Prefix attribution** | First pipeline stage where the actual fitted prefix output differs from the train-only reference; full-pipeline comparison determines LK102 verdict. |
 | **Publication time** | Observation timestamp plus declared availability lag; it must be no later than the prediction origin for a usable feature. |
 | **Unpublished window** | Open lower bound at the latest publishable source timestamp, through the sampled row timestamp inclusive. Alter only declared source-column values in this interval. |
+| **Effective alteration** | At least one in-window value changes while native dtype and all outside-window values and scalar representations are preserved. |

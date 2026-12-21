@@ -16,6 +16,7 @@ from chrona.backends._common import (
     AlignmentError,
     FrameError,
     RowDiff,
+    effective_alteration,
     freeze,
     hash_values,
     is_missing,
@@ -215,6 +216,24 @@ class ArrayFrame:
                     )
                     altered[row, position] = _rotate(value, observed)
         return ArrayFrame(altered, self._columns)
+
+    def guard_alteration(
+        self, altered: ArrayFrame, positions: Sequence[int], columns: Sequence[str]
+    ) -> tuple[ArrayFrame, tuple[str, ...]]:
+        mask = np.zeros(self.height(), dtype=bool)
+        mask[list(positions)] = True
+        result = self._values.copy()
+        changed: list[str] = []
+        for name in columns:
+            position = self._position(name)
+            try:
+                candidate = altered._values[:, position].astype(self._values.dtype)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if effective_alteration(self._values[:, position], candidate, mask):
+                result[:, position] = candidate
+                changed.append(name)
+        return ArrayFrame(result, self._columns), tuple(changed)
 
     def key_align(self, other: ArrayFrame, keys: list[str]) -> tuple[ArrayFrame, ArrayFrame]:
         if self.height() != other.height():

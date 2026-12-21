@@ -252,6 +252,7 @@ def _measure_lookahead_depth(
                 columns=columns,
                 modes=(mode,),
                 seed=seed,
+                preserve_schema=True,
             )
         except (TypeError, ValueError, FrameError) as exc:
             raise DepthProbeError(
@@ -259,6 +260,8 @@ def _measure_lookahead_depth(
             ) from exc
         if not trials:
             raise DepthProbeError(f"depth probe at shift {shift} produced no trial")
+        if set(trials[0].changed_columns) != set(columns):
+            raise DepthProbeError(f"depth probe at shift {shift} has ineffective alterations")
         remaining_now = deadline - time.monotonic()
         if remaining_now <= 0:
             raise DepthProbeError("time budget exhausted during depth measurement")
@@ -341,6 +344,7 @@ def _build_trials(
             entity=ctx.entity,
             columns=columns,
             seed=ctx.seed,
+            preserve_schema=True,
         )
     except (TypeError, ValueError, FrameError) as exc:
         return (
@@ -459,9 +463,14 @@ class LookaheadDetector:
         n_compared = 0
         n_trials = 0
         all_entities = {freeze(trial.entity) for trial in trials}
+        unchecked = {
+            (freeze(trial.entity), freeze(trial.cutoff)) for trial in trials if trial.future_rows
+        }
         for trial_number, trial in enumerate(trials, start=1):
             entity_key = freeze(trial.entity)
             if entity_key in checked_entities:
+                continue
+            if trial.future_rows and not trial.changed_columns:
                 continue
             n_trials += 1
             comparison, left_slice, failure = _compare_trial(
@@ -473,16 +482,26 @@ class LookaheadDetector:
                 incomplete = True
                 break
             assert comparison is not None and left_slice is not None
+            unchecked.discard((entity_key, freeze(trial.cutoff)))
             n_compared += left_slice.height()
             if comparison.equal:
                 continue
+            if not trial.changed_columns:
+                if not proofs:
+                    return undetermined(
+                        self.code,
+                        Reason.NONDETERMINISTIC_CODE,
+                        "Output changed without an effective input alteration",
+                    )
+                incomplete = True
+                break
             assert comparison.first_index is not None and comparison.first_column is not None
             first_index = comparison.first_index
             first_time = left_slice.column(ctx.time)[first_index]
             first_entity = (
                 left_slice.column(ctx.entity)[first_index] if ctx.entity is not None else None
             )
-            value_columns = _value_columns(ctx)
+            value_columns = trial.changed_columns
             future_times, future_error = _future_times(
                 ctx.frame,
                 time_column=ctx.time,
@@ -522,6 +541,7 @@ class LookaheadDetector:
                 "n_compared": left_slice.height(),
                 "trials_planned": len(trials),
                 "trial_seed": trial.seed,
+                "altered_columns": list(trial.changed_columns),
             }
             if depth_result is not None:
                 details["depth_k"] = depth_result.depth
@@ -575,12 +595,21 @@ class LookaheadDetector:
                 columns=(column,),
             )
 
+        if unchecked:
+            return undetermined(
+                self.code,
+                Reason.NOT_APPLICABLE,
+                "Future windows could not be effectively perturbed",
+                message=(
+                    f"{len(unchecked)} nonempty cutoff window(s) lack a schema-preserving change"
+                ),
+            )
         return Finding(
             code=self.code,
             verdict=Verdict.CLEAR,
             title="No look-ahead detected in feature code",
             message=(
-                f"checked {len(cutoffs)} cutoff(s) with {len(trials)} perturbation "
+                f"checked {len(cutoffs)} cutoff(s) with {n_trials} perturbation "
                 f"trial(s); compared {n_compared} rows; "
                 "outputs at or before every cutoff were unchanged"
             ),

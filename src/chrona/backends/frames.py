@@ -21,6 +21,7 @@ from chrona.backends._common import (
     FrameError,
     RowDiff,
     UnsupportedBackendError,
+    effective_alteration,
     freeze,
     hash_values,
     is_missing,
@@ -287,6 +288,66 @@ class Frame:
                 )
             altered[column] = new_values
         return self._rebuild(altered)
+
+    def guard_alteration(
+        self, altered: Frame, positions: Sequence[int], columns: Sequence[str]
+    ) -> tuple[Frame, tuple[str, ...]]:
+        """Keep only effective columns whose schema and untouched rows survive."""
+        mask = np.zeros(self.height(), dtype=bool)
+        mask[list(positions)] = True
+        changed: list[str] = []
+        restored: list[str] = []
+        schema = self.schema()
+        backend = self.backend()
+        for name in columns:
+            before, after = self._native[name], altered._native[name]
+            if before.dtype != after.dtype or self.column_dtype(name) != altered.column_dtype(name):
+                restored.append(name)
+                continue
+            left, right = before.to_numpy(), after.to_numpy()
+            if (
+                backend == "pandas"
+                and schema[name] == "categorical"
+                and not before.cat.categories.equals(after.cat.categories)
+            ):
+                restored.append(name)
+                continue
+            if backend == "pandas" and not isinstance(before.dtype, np.dtype):
+                left = np.asarray(before.tolist(), dtype=object)
+                right = np.asarray(after.tolist(), dtype=object)
+            if backend == "polars":
+                if schema[name] == "categorical" and not np.array_equal(
+                    before.to_physical().to_numpy()[~mask],
+                    after.to_physical().to_numpy()[~mask],
+                    equal_nan=True,
+                ):
+                    restored.append(name)
+                    continue
+                nulls_before = before.is_null().to_numpy()
+                nulls_after = after.is_null().to_numpy()
+                if not np.array_equal(nulls_before[~mask], nulls_after[~mask]):
+                    restored.append(name)
+                    continue
+                if left.dtype != right.dtype or (
+                    (nulls_before.any() or nulls_after.any()) and before.dtype.is_integer()
+                ):
+                    left = np.asarray(before.to_list(), dtype=object)
+                    right = np.asarray(after.to_list(), dtype=object)
+            if effective_alteration(left, right, mask):
+                changed.append(name)
+            else:
+                restored.append(name)
+        if not restored:
+            return altered, tuple(changed)
+        if not changed:
+            return self, ()
+        if self.backend() == "pandas":
+            native = altered._native.copy()
+            for name in restored:
+                native[name] = self._native[name]
+        else:
+            native = altered._native.with_columns([self._native[name] for name in restored])
+        return Frame(native), tuple(changed)
 
     def _rebuild(self, columns: Mapping[str, list[Any]]) -> Frame:
         backend = self.backend()

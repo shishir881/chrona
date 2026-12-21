@@ -441,3 +441,26 @@ finite and canonical, and an unrelated scalar cast cannot serve as an LK103
 proof. The existing verdict comparison tolerances and sampled window rules
 are unchanged. The same preservation issue in LK101 is tracked separately
 for micro-step 23.
+
+
+---
+
+## ADR-021 — Preserve LK101 perturbation scope and native schema
+
+**Context.** A transform that returns only the dtype of an integer column
+was flagged by pandas missing-mode perturbations. Both backends also returned
+CLEAR when all future values were missing and could not be changed.
+
+**Decision.** Validate each proposed column alteration against its original
+native dtype and outside-window values and scalar representations. Restore
+ineffective or invalid columns from the original frame. Run only trials with
+an effective change for nonempty windows, and require at least one such trial
+per sampled nonempty window for CLEAR. Empty future windows still require
+output key and row validation. Record the effective column names in witnesses.
+For depth probes, require an effective change in every witness column; a
+failed probe leaves the original LEAK intact and the depth incomplete.
+
+**Consequences.** Dtype promotion and unrelated casts cannot prove look-ahead.
+Valid perturbations in other columns survive a rejected column. CLEAR remains
+limited to the sampled, effective interventions. NumPy's internal adapter
+also retains its original array dtype.

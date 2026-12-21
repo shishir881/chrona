@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal, cast
 
+from chrona.backends._common import freeze, is_missing
 from chrona.backends.frames import Frame
 from chrona.context import FrameLike
 from chrona.perturb.cutoffs import CutoffSpec
@@ -31,6 +32,8 @@ class AlterationTrial:
     quantile: float
     mode: AlterMode
     seed: int
+    changed_columns: tuple[str, ...] = ()
+    future_rows: int = 0
 
 
 def _ordered_modes(modes: Sequence[AlterMode]) -> tuple[AlterMode, ...]:
@@ -51,6 +54,7 @@ def alter_at_cutoffs(
     columns: Sequence[str],
     modes: Sequence[AlterMode] = DEFAULT_MODES,
     seed: int = 0,
+    preserve_schema: bool = False,
 ) -> tuple[AlterationTrial, ...]:
     """Return one altered copy per cutoff and requested mode.
 
@@ -71,6 +75,17 @@ def alter_at_cutoffs(
     trial_index = 0
     for spec in cutoff_list:
         cutoff_map = {spec.entity: spec.time}
+        positions = []
+        if preserve_schema:
+            times = frame.column(time)
+            entities = frame.column(entity) if entity is not None else [None] * len(times)
+            positions = [
+                i
+                for i, (stamp, group) in enumerate(zip(times, entities, strict=True))
+                if (entity is None or freeze(group) == freeze(spec.entity))
+                and not is_missing(stamp)
+                and bool(stamp > spec.time)
+            ]
         for mode in ordered_modes:
             trial_seed = seed + trial_index
             # Frame and ArrayFrame share alter_after; cast for the narrower
@@ -83,6 +98,11 @@ def alter_at_cutoffs(
                 trial_seed,
                 entity=entity,
             )
+            changed_columns: tuple[str, ...] = ()
+            if preserve_schema:
+                altered, changed_columns = cast(Frame, frame).guard_alteration(
+                    altered, positions, column_list
+                )
             trials.append(
                 AlterationTrial(
                     frame=altered,
@@ -91,6 +111,8 @@ def alter_at_cutoffs(
                     quantile=spec.quantile,
                     mode=mode,
                     seed=trial_seed,
+                    changed_columns=changed_columns,
+                    future_rows=len(positions),
                 )
             )
             trial_index += 1

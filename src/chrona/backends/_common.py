@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
+import numpy as np
+
 _NULL: Final = b"\x00"
 _TRUE: Final = b"\x01\x01"
 _FALSE: Final = b"\x01\x00"
@@ -272,3 +274,33 @@ def unique_in_order(values: Iterable[Any]) -> list[Any]:
         seen.add(key)
         result.append(value)
     return result
+
+
+def effective_alteration(
+    left: np.ndarray[Any, Any], right: np.ndarray[Any, Any], mask: np.ndarray[Any, Any]
+) -> bool:
+    """Check exact untouched values and a real change within the selected rows."""
+    if left.dtype == right.dtype and left.dtype.kind in "biufcMm":
+        if left[~mask].tobytes() != right[~mask].tobytes():
+            return False
+        before, after = left[mask], right[mask]
+        equal = before == after
+        if left.dtype.kind in "fc":
+            equal |= np.isnan(before) & np.isnan(after)
+        elif left.dtype.kind in "Mm":
+            equal |= np.isnat(before) & np.isnat(after)
+        return bool(np.any(~equal))
+    changed = False
+    for selected, before_value, after_value in zip(
+        mask, left.tolist(), right.tolist(), strict=True
+    ):
+        differs = freeze(before_value) != freeze(after_value)
+        if selected:
+            changed |= differs
+        elif (
+            differs
+            or type(before_value) is not type(after_value)
+            or repr(before_value) != repr(after_value)
+        ):
+            return False
+    return changed
