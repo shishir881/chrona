@@ -150,6 +150,12 @@ class Frame:
             raise FrameError(f"column not found: {name}")
         return list(self._df[name].to_list())
 
+    def column_dtype(self, name: str) -> str:
+        """Native dtype signature, for checking schema preservation within a backend."""
+        if name not in self.columns():
+            raise FrameError(f"column not found: {name}")
+        return repr(self._native[name].dtype)
+
     def schema(self) -> dict[str, str]:
         return {str(name): _kind_of_dtype(dtype) for name, dtype in self._df.schema.items()}
 
@@ -241,7 +247,18 @@ class Frame:
                 mask[index] = bool(time_value > cutoff)
             except TypeError as exc:
                 raise FrameError(f"time values are not orderable: {exc}") from exc
-        if not mask.any():
+        return self.alter_rows(np.nonzero(mask)[0].tolist(), columns, mode, seed)
+
+    def alter_rows(
+        self, positions: Sequence[int], columns: Sequence[str], mode: AlterMode, seed: int
+    ) -> Frame:
+        """Alter only the specified row positions, preserving the source frame."""
+        if mode not in {"noise", "flip", "missing"}:
+            raise FrameError(f"unknown alteration mode: {mode}")
+        ordered = sorted(set(positions))
+        if any(position < 0 or position >= self.height() for position in ordered):
+            raise FrameError("row position out of range")
+        if not ordered:
             return Frame._from_wrapped(self._df)
         altered: dict[str, list[Any]] = {}
         schema = self.schema()
@@ -264,9 +281,9 @@ class Frame:
             offset = zlib.crc32(column.encode("utf-8"))
             rng = np.random.default_rng(seed + offset)
             new_values = list(values)
-            for row_index in np.nonzero(mask)[0]:
-                new_values[int(row_index)] = _alter_one(
-                    values[int(row_index)], kind, mode, rng, observed, scale
+            for row_index in ordered:
+                new_values[row_index] = _alter_one(
+                    values[row_index], kind, mode, rng, observed, scale
                 )
             altered[column] = new_values
         return self._rebuild(altered)

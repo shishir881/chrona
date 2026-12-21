@@ -22,7 +22,6 @@ from typing import Any, ClassVar, Final, cast
 from pydantic import JsonValue
 
 from chrona.backends._common import FrameError, canonical_fingerprint, freeze, is_missing
-from chrona.backends.arrays import ArrayFrame
 from chrona.backends.frames import Frame
 from chrona.context import AuditContext, FrameLike
 from chrona.detectors._split_common import (
@@ -30,6 +29,13 @@ from chrona.detectors._split_common import (
     json_key,
     json_time,
     undetermined,
+)
+from chrona.detectors._transform_common import (
+    run_failure as _run_failure,
+)
+from chrona.detectors._transform_common import (
+    unalignable,
+    validate_output,
 )
 from chrona.detectors.registry import register
 from chrona.perturb import (
@@ -39,7 +45,6 @@ from chrona.perturb import (
     CutoffSpec,
     DepthProbeError,
     DepthResult,
-    RunResult,
     alter_at_cutoffs,
     compare_outputs,
     measure_depth,
@@ -53,53 +58,6 @@ _FIX: Final = (
     "Compute features only from rows at or before each row's timestamp; remove "
     "shifts, rolling windows, or aggregates that read future rows."
 )
-_TITLES: Final[dict[Reason, str]] = {
-    Reason.NONDETERMINISTIC_CODE: "Feature transform is nondeterministic",
-    Reason.CODE_CRASHED: "Feature transform crashed",
-    Reason.CODE_TIMEOUT: "Feature transform timed out",
-}
-
-
-def _coerce_output(output: object) -> FrameLike:
-    if isinstance(output, Frame | ArrayFrame):
-        return output
-    module = type(output).__module__.split(".")[0]
-    if module in {"pandas", "polars"}:
-        try:
-            return Frame.from_native(output)
-        except Exception as exc:
-            raise TypeError(f"cannot wrap frame output: {exc}") from exc
-    if module == "numpy":
-        try:
-            return ArrayFrame.from_native(output)
-        except Exception as exc:
-            raise TypeError(f"cannot wrap array output: {exc}") from exc
-    raise TypeError(f"unsupported output type: {type(output).__name__}")
-
-
-def _unalignable(ctx: AuditContext, keys: tuple[str, ...], message: str) -> Finding:
-    return undetermined(
-        "LK101",
-        Reason.ROWS_NOT_ALIGNABLE,
-        "Feature output cannot be aligned for perturbation",
-        message=message,
-        columns=keys,
-    )
-
-
-def _run_failure(code: str, result: RunResult, context: str) -> Finding:
-    reason = result.reason() or Reason.INTERNAL_ERROR
-    title = _TITLES.get(reason, f"{code} could not run")
-    message = result.message
-    if context:
-        message = f"{context}: {message}" if message else context
-    return Finding(
-        code=code,
-        verdict=Verdict.UNDETERMINED,
-        title=title,
-        reason=reason,
-        message=message or None,
-    )
 
 
 def _timeout_finding(message: str) -> Finding:
@@ -148,44 +106,6 @@ def _precheck(ctx: AuditContext, code: str) -> Finding | None:
     if frame.is_empty():
         return undetermined(code, Reason.EMPTY_FRAME, "Input frame is empty")
     return None
-
-
-def _validate_output(
-    ctx: AuditContext,
-    output: object,
-    keys: tuple[str, ...],
-) -> tuple[FrameLike | None, Finding | None]:
-    try:
-        frame = _coerce_output(output)
-    except Exception as exc:
-        return None, _unalignable(ctx, keys, f"transform_fn output is not frame-like: {exc}")
-    expected = ctx.frame.height()
-    if frame.height() != expected:
-        return (
-            None,
-            _unalignable(
-                ctx,
-                keys,
-                f"transform_fn output has {frame.height()} row(s), expected {expected}",
-            ),
-        )
-    missing_keys = [key for key in keys if key not in frame.columns()]
-    if missing_keys:
-        return (
-            None,
-            _unalignable(
-                ctx,
-                keys,
-                "transform_fn output is missing key column(s): " + ", ".join(missing_keys),
-            ),
-        )
-    # Validate the full key set before slicing. Empty prefixes otherwise compare equal.
-    try:
-        original = cast(Frame, ctx.frame)
-        original.key_align(cast(Frame, frame), list(keys))
-    except (TypeError, ValueError, FrameError) as exc:
-        return None, _unalignable(ctx, keys, f"output keys differ from input keys: {exc}")
-    return frame, None
 
 
 def _rows_through_cutoff(
@@ -347,7 +267,7 @@ def _measure_lookahead_depth(
             raise DepthProbeError(
                 f"depth probe at shift {shift} failed: {run.message or run.status}"
             )
-        altered_output, output_failure = _validate_output(ctx, run.value, keys)
+        altered_output, output_failure = validate_output(ctx, run.value, keys, code="LK101")
         if output_failure is not None:
             raise DepthProbeError(
                 f"depth probe at shift {shift} returned an invalid output: "
@@ -452,7 +372,7 @@ def _compare_trial(
     context = f"mode {trial.mode!r} after cutoff {json_time(trial.cutoff)!r}"
     if not run.ok:
         return None, None, _run_failure("LK101", run, context)
-    altered, failure = _validate_output(ctx, run.value, keys)
+    altered, failure = validate_output(ctx, run.value, keys, code="LK101")
     if failure is not None:
         return None, None, failure
     assert altered is not None
@@ -466,12 +386,12 @@ def _compare_trial(
             cutoff_entity=trial.entity,
         )
         if sliced is None:
-            return None, None, _unalignable(ctx, keys, error or "cannot slice output")
+            return None, None, unalignable("LK101", keys, error or "cannot slice output")
         slices.append(sliced)
     left, right = slices
     comparison = compare_outputs(left, right, keys=keys)
     if not comparison.alignable:
-        return None, None, _unalignable(ctx, keys, comparison.message)
+        return None, None, unalignable("LK101", keys, comparison.message)
     if not comparison.equal:
         # A stochastic transform can agree on baseline data but vary on altered data.
         repeat = run_once(
@@ -491,7 +411,7 @@ def _compare_trial(
                 ),
             )
         if comparison.first_index is None or comparison.first_column is None:
-            return None, None, _unalignable(ctx, keys, "difference has no location")
+            return None, None, unalignable("LK101", keys, "difference has no location")
     return comparison, left, None
 
 
@@ -525,7 +445,9 @@ class LookaheadDetector:
         )
         if not original_run.ok:
             return _run_failure(self.code, original_run, "original transform")
-        original_output, output_failure = _validate_output(ctx, original_run.value, keys)
+        original_output, output_failure = validate_output(
+            ctx, original_run.value, keys, code="LK101"
+        )
         if output_failure is not None:
             return output_failure
         assert original_output is not None

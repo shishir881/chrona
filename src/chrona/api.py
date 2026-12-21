@@ -46,7 +46,7 @@ def audit(
     entity: str | None = None,
     horizon: int = 1,
     goal: Literal["future_time", "new_entities"] = "future_time",
-    row_semantics: Literal["origin", "target"] = "origin",
+    row_semantics: Literal["origin", "target"] | None = None,
     split: SplitInput | None = None,
     transform_fn: Any = None,
     pipeline: Any = None,
@@ -73,7 +73,8 @@ def audit(
         ``"future_time"`` for forecasting later timestamps, or
         ``"new_entities"`` for generalisation to unseen entities.
     row_semantics:
-        Whether each row describes an ``"origin"`` or a ``"target"``.
+        Whether each row describes an ``"origin"`` or a ``"target"``. Required
+        when publication lags are declared; otherwise defaults to origin.
     split:
         A :class:`chrona.SplitIndices`, or a ``(train, test)`` pair of row
         position sequences.

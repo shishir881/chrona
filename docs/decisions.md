@@ -382,3 +382,40 @@ fast and 1296 full. Verdict thresholds remain unchanged. LK103's treatment of
 omitted row semantics and unresolved cadence will be settled during its
 implementation; these recipes explicitly supply both row semantics and a
 regular datetime axis.
+
+---
+
+## ADR-019 — LK103 explicit semantics and unpublished windows
+
+**Context.** A default `row_semantics="origin"` cannot distinguish an
+explicitly chosen prediction origin from an omitted declaration. Target rows
+also need a conversion from horizon steps to elapsed time; inferring a minimum
+spacing on an irregular series would risk testing too short a window.
+
+**Decision.** The public `row_semantics` default becomes `None`. Without
+publication declarations it resolves to the existing origin default. With
+nonempty declarations, LK103 requires an explicit `origin` or `target` value;
+an omitted value makes LK103 `UNDETERMINED(lag_unresolvable)`. Origin rows
+use the declared duration directly on a datetime axis. Target rows require a
+regular, positive, microsecond-representable cadence for each entity and add
+`horizon * cadence`. Aware datetime arithmetic uses UTC elapsed time. At the
+sampled row timestamp `t`, perturb only the declared source column within
+`(t - required_lag, t]`, including every entity whose observation is in the
+unpublished window. The lower boundary is exclusive because a value published
+exactly at prediction time is usable. Future rows beyond `t` belong to the
+look-ahead check. Group identical column/time windows across sampled entities
+and compare every corresponding output row in one isolated rerun. Reuse the
+existing perturbation modes and output key validation, and repeat the
+triggering altered output before accepting LEAK. Require the original native
+column dtype and all outside-window values to remain unchanged. A pandas
+missing-value cast from integer to float can otherwise falsely prove that a
+feature depending only on dtype uses unpublished values.
+
+**Consequences.** Irregular target cadence, missing datetime/entity keys,
+invalid lag declarations and omitted semantics are inconclusive. Origin lag
+uses absolute time and therefore does not require regular cadence. Skip
+zero-duration origin windows; when no nonempty constraint can be tested, or
+a sampled window cannot be effectively perturbed, return UNDETERMINED with a
+reason. The evidence records the prediction origin, explicit window bounds,
+required lag, changed output cell, seed and mode. Checked scope is the sampled
+windows. Existing non-lag audits retain their default origin semantics.

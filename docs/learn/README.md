@@ -30,6 +30,7 @@ stay comparable across stages.
 ### LK103 — publication lag
 
 - [20 — Origin and target publication-lag red recipes](20-lk103-red-recipes.md)
+- [21 — Unpublished-window perturbation proof](21-lk103-detector.md)
 
 The [Stage 2 micro-step table](../../PROGRESS.md#stage-2-micro-steps) records
 completed commits and notes. [Resume here](../../PROGRESS.md#resume-here)

@@ -95,7 +95,7 @@ class AuditContext:
     time: str
     entity: str | None
     horizon: int
-    row_semantics: Literal["origin", "target"]
+    row_semantics: Literal["origin", "target"] | None
     goal: Literal["future_time", "new_entities"]
     split: SplitIndices | None
     transform_fn: Callable[[Any], Any] | None
@@ -149,7 +149,12 @@ class Frame(Protocol):
 ```
 
 Additive helpers used by detectors: `height()`, `column(name)`, `take(positions)`,
-`schema()`, `is_empty()`.
+`schema()`, `is_empty()`. The tabular `alter_rows(positions, columns, mode,
+seed)` helper copies and alters only expressly selected row positions.
+
+The public `row_semantics` argument defaults to `None`, resolving to `origin`
+for audits without publication declarations. LK103 requires explicit
+semantics when a nonempty availability lag map is supplied (ADR-019).
 
 `slice_time` is inclusive of `before` and exclusive of `after`; `alter_after`
 alters rows strictly after the cutoff. `cutoffs` is a per-entity map keyed by the

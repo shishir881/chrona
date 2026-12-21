@@ -81,7 +81,7 @@ class AuditContext:
     time: str
     entity: str | None
     horizon: int
-    row_semantics: RowSemantics
+    row_semantics: RowSemantics | None
     goal: Goal
     split: SplitIndices | None
     transform_fn: Callable[[Any], Any] | None

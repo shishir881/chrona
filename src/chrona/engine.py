@@ -69,7 +69,7 @@ def _coerce_lags(
     for column, declaration in availability_lags.items():
         try:
             lags[column] = parse_duration(declaration)
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, OverflowError) as exc:
             findings.append(
                 _contract_finding(
                     Reason.LAG_UNRESOLVABLE,
@@ -131,7 +131,7 @@ def _validate(
     entity: str | None,
     horizon: int,
     goal: str,
-    row_semantics: str,
+    row_semantics: str | None,
     split: SplitIndices | None,
     transform_fn: Any,
 ) -> list[Finding]:
@@ -189,7 +189,7 @@ def _validate(
         )
     if goal not in _GOALS:
         findings.append(_contract_finding(Reason.GOAL_NOT_GIVEN, f"Unknown goal {goal!r}"))
-    if row_semantics not in _ROW_SEMANTICS:
+    if row_semantics is not None and row_semantics not in _ROW_SEMANTICS:
         findings.append(
             _contract_finding(
                 Reason.INVALID_ROW_SEMANTICS,
@@ -217,7 +217,7 @@ def _scope(
     entity: str | None,
     horizon: int,
     goal: str,
-    row_semantics: str,
+    row_semantics: str | None,
     split: SplitIndices | None,
     seed: int,
     time_budget_s: float,
@@ -270,7 +270,7 @@ def run_audit(
     entity: str | None = None,
     horizon: int = 1,
     goal: Literal["future_time", "new_entities"] = "future_time",
-    row_semantics: Literal["origin", "target"] = "origin",
+    row_semantics: Literal["origin", "target"] | None = None,
     split: SplitIndices | None = None,
     transform_fn: Any = None,
     pipeline: Any = None,
@@ -295,6 +295,8 @@ def run_audit(
         return AuditReport.build([finding], {"backend": "unsupported"})
 
     lags, lag_findings = _coerce_lags(availability_lags)
+    if row_semantics is None and not availability_lags:
+        row_semantics = "origin"
     scope = _scope(
         backend=backend,
         frame=frame,

@@ -4,29 +4,24 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 2 — declared-context detectors
-**Micro-step:** 20 — complete (red expected)
+**Micro-step:** 21 — complete
 **Branch:** `stage-2/declared-context`
-**Last green gate:** step 19 (`make gate`): 459 tests, coverage 92.90%, 28 fast
+**Last gate:** step 21 (`make gate`): 522 tests, coverage 92.45%, 36 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 3.310. Targeted LK102 full grid: 288 observations,
-all expected verdicts, parity 1.000, determinism 1.000, max_s 3.143.
-**Latest step:** targeted LK103 red, 8 fast and 288 full observations with
-`unknown detector code(s): LK103` (expected).
-**Next turn:** say **next** for micro-step 21.
+determinism 1.000, max_s 7.580. Targeted LK103 full grid: 288 observations,
+all expected verdicts, parity 1.000, determinism 1.000, max_s 7.550.
+**Next turn:** say **next** for micro-step 22.
 
 ## Resume here
 
-Execute micro-step 21 only. Implement LK103's isolated unpublished-window
-perturbation proof and core tests. Required lag equals the declared lag for
-origin rows and declared lag plus forecast horizon in time steps for target
-rows. Reconcile the existing public row_semantics default with the mandatory
-semantics rule for declared lags, resolving ambiguity conservatively in
-`docs/decisions.md`. Unresolvable or non-datetime cadence must yield a reasoned
-UNDETERMINED. Preserve entity/time keys, require an actual comparison and
-reproduce a triggering altered trial before LEAK. All four red recipes supply
-explicit row semantics and regular time axes. Run the targeted benchmark and
-`make gate`, document, commit, and stop. Hosted CI verification remains
-unconfirmed (HTTP 404).
+Execute micro-step 22 only: add LK103 torture fixtures and detector docs,
+including timezone-aware and irregular-origin axes, unequal entity cadences,
+missing data, output alignment and exact publication boundaries. Document
+explicit row semantics, regular elapsed-time target cadence, the checked
+window, dtype preservation and sampled coverage. Run the appropriate
+benchmark and `make gate`, write the note, commit, and stop. Step 23 then
+corrects the verified LK101 dtype-only false LEAK before further detectors.
+Hosted CI verification remains unconfirmed (HTTP 404).
 
 ## Stage map
 
@@ -34,7 +29,7 @@ unconfirmed (HTTP 404).
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
-| 2 | LK102, LK103, LK203, LK204, LK205 | LK102 green; LK103 recipes red | in progress |
+| 2 | LK102, LK103, LK203, LK204, LK205 | LK102 complete; LK103 core green | in progress |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -101,13 +96,16 @@ existing thresholds and real controls. H8 records external CI evidence.
 | 18 | LK102 isolated three-way comparison and core tests | done | b7da604 | [18](docs/learn/18-lk102-detector.md) |
 | 19 | LK102 imputer recipe pair, torture fixtures, first differing step evidence, docs and benchmark | done | 8d655ba | [19](docs/learn/19-lk102-torture-docs.md) |
 | 20 | LK103 publication-lag red recipes, origin and target semantics | done (red) | 2f26dd8 | [20](docs/learn/20-lk103-red-recipes.md) |
-| 21 | LK103 detector and core tests | next | — | — |
-| 22 | LK103 torture fixtures, documentation and benchmark | pending | — | — |
+| 21 | LK103 detector and core tests | done | this commit | [21](docs/learn/21-lk103-detector.md) |
+| 22 | LK103 torture fixtures, documentation and benchmark | next | — | — |
+| 23 | LK101 schema-preserving perturbation regression and correction | pending | — | — |
 
 ## Outstanding release work
 
 - Confirm hosted GitHub CI clean-install and nightly jobs, plus hosted timing.
 - Verify ADR-004 strict exit handling in the CLI release stage.
+- Fix verified LK101 dtype-only false LEAK (pandas missing-mode integer cast;
+  polars CLEAR), scheduled as step 23 before further detector development.
 - Ensure new Stage 2 recipes support full mode's regime builder and raise the
   observation minimum as the real case registry grows.
 
@@ -431,6 +429,23 @@ existing thresholds and real controls. H8 records external CI evidence.
   `benchmarks/results/gate-lk103-step20-fast-red.json` and
   `benchmarks/results/gate-lk103-step20-full-red.json`.
 
+### 21 — LK103 publication-lag detector (2026-12-21)
+
+- Implemented explicit semantics and per-entity regular target cadence (UTC
+  elapsed time), unpublished window `(row_time - required_lag, row_time]`,
+  bounded column alteration and repeated triggering trial. Origin rows use
+  duration directly. Coincident panel windows share trials but compare every
+  sampled entity output. Shared LK101 output validation and row alteration.
+- Added 39 core tests. Found and fixed pandas dtype-only false proofs by
+  requiring the original native dtype and unchanged outside-window values.
+  The independently reproduced LK101 dtype-only behavior was pandas LEAK in
+  missing mode versus polars CLEAR. Scheduled step 23 to fix it before more
+  detectors. ADR-019 records the scope and boundary rules.
+- `make gate`: 522 passed, coverage 92.45%, 36 observations, false alarms 0,
+  recall 1.000, undetermined 0.000, parity 1.000, determinism 1.000, max_s 7.580.
+- Targeted full LK103: 288 observations, all expected verdicts, max_s 7.550.
+  Report retained in `benchmarks/results/gate-lk103-step21.json`.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -474,3 +489,4 @@ existing thresholds and real controls. H8 records external CI evidence.
 | **Fit-order reference** | Output of a cloned pipeline refitted on train-only or train+test rows, compared with the supplied fitted pipeline. |
 | **Prefix attribution** | First pipeline stage where the actual fitted prefix output differs from the train-only reference; full-pipeline comparison determines LK102 verdict. |
 | **Publication time** | Observation timestamp plus declared availability lag; it must be no later than the prediction origin for a usable feature. |
+| **Unpublished window** | Open lower bound at the latest publishable source timestamp, through the sampled row timestamp inclusive. Alter only declared source-column values in this interval. |
