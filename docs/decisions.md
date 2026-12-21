@@ -419,3 +419,25 @@ a sampled window cannot be effectively perturbed, return UNDETERMINED with a
 reason. The evidence records the prediction origin, explicit window bounds,
 required lag, changed output cell, seed and mode. Checked scope is the sampled
 windows. Existing non-lag audits retain their default origin semantics.
+
+
+---
+
+## ADR-020 — Preserve publication witness signs and outside-window scalar types
+
+**Context.** LK103 torture tests on both backends proved a change from
+positive to negative infinity, but the shared evidence encoder represented
+both values as `"nan"`. Another regression showed that comparing only frozen
+values treats an outside-window integer-to-float or missing-sentinel type
+change as equal, although user code can distinguish these representations.
+
+**Decision.** Encode positive and negative infinity as `"+inf"` and `"-inf"`
+when storing scalar evidence. Require the original native dtype and exact
+outside-window scalar types in addition to outside-window value equality.
+Count an effective perturbation only when a selected value changes.
+
+**Consequences.** Reproducible evidence remains distinguishable, JSON stays
+finite and canonical, and an unrelated scalar cast cannot serve as an LK103
+proof. The existing verdict comparison tolerances and sampled window rules
+are unchanged. The same preservation issue in LK101 is tracked separately
+for micro-step 23.

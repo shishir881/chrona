@@ -2,7 +2,7 @@
 
 **Stage:** 2 · **Micro-step:** 21 · **Date:** 2026-12-21
 **Status:** green · **Branch:** `stage-2/declared-context`
-**Commit:** see `git log -1 -- docs/learn/21-lk103-detector.md`
+**Commit:** `efaba46`
 
 ## Goal
 

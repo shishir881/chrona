@@ -13,7 +13,7 @@ Each page must state:
 |---|---|---|
 | LK101 | [lk101.md](lk101.md) — look-ahead in feature code | 1 |
 | LK102 | [lk102.md](lk102.md) — fit order | 2 |
-| LK103 | publication lag | 2 |
+| LK103 | [lk103.md](lk103.md) — publication lag | 2 |
 | LK201 | [lk201.md](lk201.md) — temporal order of split | 1 |
 | LK202 | [lk202.md](lk202.md) — gap / embargo | 1 |
 | LK203 | entity overlap | 2 |

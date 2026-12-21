@@ -109,11 +109,16 @@ def _windows(ctx: AuditContext, frame: Frame) -> list[PublicationWindow]:
 
 def _effective_change(original: list[Any], altered: list[Any], positions: tuple[int, ...]) -> bool:
     selected = set(positions)
-    changed = {
-        i for i, (a, b) in enumerate(zip(original, altered, strict=True)) if freeze(a) != freeze(b)
-    }
-    # A backend cast must never introduce an unrelated change outside the window.
-    return bool(changed) and changed <= selected
+    changed = False
+    for index, (before, after) in enumerate(zip(original, altered, strict=True)):
+        differs = freeze(before) != freeze(after)
+        if index in selected:
+            changed |= differs
+        elif differs or type(before) is not type(after):
+            # A backend cast must not alter values or scalar representations
+            # outside the selected window, even if the column dtype matches.
+            return False
+    return changed
 
 
 def _lag_failure(message: str) -> Finding:

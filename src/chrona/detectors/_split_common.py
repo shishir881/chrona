@@ -41,6 +41,8 @@ def json_key(value: Any) -> JsonValue:
     if isinstance(value, bool | int | str):
         return value
     if isinstance(value, float):
+        if math.isinf(value):
+            return "+inf" if value > 0 else "-inf"
         return value if math.isfinite(value) else "nan"
     return str(value)
 
