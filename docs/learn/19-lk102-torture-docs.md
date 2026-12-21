@@ -2,7 +2,7 @@
 
 **Stage:** 2 · **Micro-step:** 19 · **Date:** 2026-12-19
 **Status:** green · **Branch:** `stage-2/declared-context`
-**Commit:** this commit (see `git log -1 --oneline`)
+**Commit:** `8d655ba`
 
 ## Goal
 
@@ -38,7 +38,7 @@ Total coverage: 92.90%
 false_alarms=0 recall=1.000 undetermined=0.000 parity=1.000 determinism=1.000 max_s=3.310
 observations=28 minimum=28
 GATE PASSED: lint, types, tests, benchmark
-$ full benchmark --filter lk102
+$ python -m benchmarks.run --mode full --filter lk102
 observations=288 minimum=288
 false_alarms=0 recall=1.000 undetermined=0.000 parity=1.000 determinism=1.000 max_s=3.143
 GATE PASSED

@@ -2,7 +2,7 @@
 
 **Stage:** 2 · **Micro-step:** 17 · **Date:** 2026-12-18
 **Status:** red (expected) · **Branch:** `stage-2/declared-context`
-**Commit:** this commit (see `git log -1 --oneline`)
+**Commit:** `e825daa`
 
 ## Goal
 

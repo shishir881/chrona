@@ -1,6 +1,7 @@
 # Learning notes
 
-One note per micro-step, named `NN-title.md` (`01`, `02`, ...). The template is
+One note per micro-step, named `NN-title.md` (`01`, `02`, ...), with `H1`–`H8`
+for Stage 1 hardening. The template is
 [`000-template.md`](000-template.md). Each note is about 250 words and answers:
 what was the goal, what changed, what did we learn, what is the evidence, and
 what comes next.
@@ -11,3 +12,25 @@ result. If a step was red on purpose, say so and show the red case.
 
 A test enforces the section headings and the 200–300 word range, so the notes
 stay comparable across stages.
+
+
+## Stage 1 — proof core
+
+- [Stage 1 learning notes (01–16)](../../PROGRESS.md#stage-1-micro-steps)
+- [Stage 1 hardening notes (H1–H8)](../../PROGRESS.md#stage-1-hardening-micro-steps)
+
+## Stage 2 — declared-context detectors
+
+### LK102 — fit order
+
+- [17 — Red scaler recipes](17-lk102-red-recipes.md)
+- [18 — Isolated three-way fit comparison](18-lk102-detector.md)
+- [19 — Imputer recipes, step attribution, torture tests and docs](19-lk102-torture-docs.md)
+
+### LK103 — publication lag
+
+- [20 — Origin and target publication-lag red recipes](20-lk103-red-recipes.md)
+
+The [Stage 2 micro-step table](../../PROGRESS.md#stage-2-micro-steps) records
+completed commits and notes. [Resume here](../../PROGRESS.md#resume-here)
+identifies the next step.

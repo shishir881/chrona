@@ -2,7 +2,7 @@
 
 **Stage:** 2 · **Micro-step:** 18 · **Date:** 2026-12-19
 **Status:** green · **Branch:** `stage-2/declared-context`
-**Commit:** this commit (see `git log -1 --oneline`)
+**Commit:** `b7da604`
 
 ## Goal
 

@@ -2,7 +2,7 @@
 
 **Stage:** 2 · **Micro-step:** 20 · **Date:** 2026-12-19
 **Status:** red (expected) · **Branch:** `stage-2/declared-context`
-**Commit:** this commit (see `git log -1 --oneline`)
+**Commit:** `2f26dd8`
 
 ## Goal
 
@@ -34,6 +34,7 @@ source timestamp and whether its publication precedes the prediction origin.
 ```text
 30 passed in 1.53s
 $ python -m benchmarks.run --filter lk103
+lk103-origin-short-lag-leak      pandas  LEAK  UNDETERMINED  0.221 False
 false_alarms=0 recall=0.000 undetermined=1.000 parity=1.000 determinism=0.000 max_s=0.221
 observations=8 minimum=8
 GATE FAILED

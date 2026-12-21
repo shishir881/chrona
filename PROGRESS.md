@@ -98,9 +98,9 @@ existing thresholds and real controls. H8 records external CI evidence.
 | # | Micro-step | State | Commit | Note |
 |---|---|---|---|---|
 | 17 | LK102 red recipes: train-only and all-data fit | done (red) | e825daa | [17](docs/learn/17-lk102-red-recipes.md) |
-| 18 | LK102 isolated three-way comparison and core tests | done | this commit | [18](docs/learn/18-lk102-detector.md) |
-| 19 | LK102 imputer recipe pair, torture fixtures, first differing step evidence, docs and benchmark | done | this commit | [19](docs/learn/19-lk102-torture-docs.md) |
-| 20 | LK103 publication-lag red recipes, origin and target semantics | done (red) | this commit | [20](docs/learn/20-lk103-red-recipes.md) |
+| 18 | LK102 isolated three-way comparison and core tests | done | b7da604 | [18](docs/learn/18-lk102-detector.md) |
+| 19 | LK102 imputer recipe pair, torture fixtures, first differing step evidence, docs and benchmark | done | 8d655ba | [19](docs/learn/19-lk102-torture-docs.md) |
+| 20 | LK103 publication-lag red recipes, origin and target semantics | done (red) | 2f26dd8 | [20](docs/learn/20-lk103-red-recipes.md) |
 | 21 | LK103 detector and core tests | next | — | — |
 | 22 | LK103 torture fixtures, documentation and benchmark | pending | — | — |
 
