@@ -37,6 +37,10 @@ stay comparable across stages.
 
 - [23 — Schema-preserving look-ahead](23-lk101-schema-preservation.md)
 
+### LK203 — entity overlap
+
+- [24 — Entity-overlap red recipes](24-lk203-red-recipes.md)
+
 The [Stage 2 micro-step table](../../PROGRESS.md#stage-2-micro-steps) records
 completed commits and notes. [Resume here](../../PROGRESS.md#resume-here)
 identifies the next step.

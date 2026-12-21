@@ -4,23 +4,28 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 2 — declared-context detectors
-**Micro-step:** 23 — complete
+**Micro-step:** 24 — red (expected)
 **Branch:** `stage-2/declared-context`
 **Last gate:** step 23 (`make gate`): 561 tests, coverage 92.22%, 36 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
 determinism 1.000, max_s 6.608. Targeted LK101 fast: 12 observations,
 all expected verdicts, max_s 6.511. Representative ten-entity hourly/daily
 panels: 24 observations, all expected verdicts, max_s 12.558. Runtime cap: pandas 23.370 s, polars 18.482 s.
-**Next turn:** say **next** for micro-step 24.
+**Current benchmark:** LK203 targeted red, 4 fast and 144 full observations,
+all unknown detector; recall 0.000, undetermined 1.000, parity 1.000,
+determinism 0.000.
+**Next turn:** say **next** for micro-step 25.
 
 ## Resume here
 
-Execute micro-step 24 only: write the LK203 entity-overlap recipe and honest
-control for the declared `new_entities` goal, with full regime support. Check
-the recipe construction on both backends and run the targeted expected-red
-benchmark before implementing the detector. Write the learning note, update
-the tracker, commit and stop. LK102, LK103 and the LK101 correction are
-complete; hosted CI verification remains unconfirmed (HTTP 404).
+Execute micro-step 25 only: implement LK203's shared-entity check and core
+tests on both backends. Under `new_entities`, prove overlap with a count
+and up to ten reproducible IDs; a disjoint holdout is CLEAR. Under
+`future_time`, report overlap informationally and return CLEAR when the
+check completes. Handle missing context and invalid entity keys
+conservatively. Turn the targeted LK203 benchmark green, run `make gate`,
+write the learning note, update the tracker, commit and stop. Hosted CI
+verification remains unconfirmed (HTTP 404).
 
 ## Stage map
 
@@ -28,7 +33,7 @@ complete; hosted CI verification remains unconfirmed (HTTP 404).
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
-| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103 and LK101 follow-up complete | in progress |
+| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103 and LK101 follow-up complete; LK203 recipes red | in progress |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -97,8 +102,9 @@ existing thresholds and real controls. H8 records external CI evidence.
 | 20 | LK103 publication-lag red recipes, origin and target semantics | done (red) | 2f26dd8 | [20](docs/learn/20-lk103-red-recipes.md) |
 | 21 | LK103 detector and core tests | done | efaba46 | [21](docs/learn/21-lk103-detector.md) |
 | 22 | LK103 torture fixtures, documentation and benchmark | done | b50f578 | [22](docs/learn/22-lk103-torture-docs.md) |
-| 23 | LK101 schema-preserving perturbation regression and correction | done | this commit | [23](docs/learn/23-lk101-schema-preservation.md) |
-| 24 | LK203 entity overlap red recipe and honest control | next | — | — |
+| 23 | LK101 schema-preserving perturbation regression and correction | done | 4ee3cb4 | [23](docs/learn/23-lk101-schema-preservation.md) |
+| 24 | LK203 entity overlap red recipe and honest control | done (red) | this commit | [24](docs/learn/24-lk203-red-recipes.md) |
+| 25 | LK203 detector and core tests | next | — | — |
 
 ## Outstanding release work
 
@@ -480,6 +486,24 @@ existing thresholds and real controls. H8 records external CI evidence.
 - Dedicated performance cap: pandas 23.370 s, polars 18.482 s, both under
   30 s. The earlier pandas run (28.205 s) triggered the 25 s review flag.
 
+### 24 — LK203 entity overlap red recipes (2026-12-21)
+
+- Added two paired cases under `goal="new_entities"` with identical data,
+  train positions, test timestamps and split sizes. Only test entity
+  membership changes. ADR-022 records why a two-entity panel represents
+  the minimal holdout regime, with ten entities in the larger regime.
+- Each entity has 64 observations; training uses the first 16 timestamps
+  and test uses the final 16, leaving a 33-step temporal gap for every
+  horizon. Raised minimum observation counts to 40 fast and 1440 full.
+- Verified the actual recipe inputs on both backends over all regimes
+  and the fast default: 32 recipe and harness tests passed. Ruff and
+  mypy passed.
+- Targeted red as expected: 4 fast and 144 full observations, all
+  `ValueError: unknown detector code(s): LK203`. Recall 0.000,
+  undetermined 1.000, parity 1.000, determinism 0.000. Red reports retained
+  in `benchmarks/results/gate-lk203-step24-fast-red.json` and
+  `benchmarks/results/gate-lk203-step24-full-red.json`.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -525,3 +549,4 @@ existing thresholds and real controls. H8 records external CI evidence.
 | **Publication time** | Observation timestamp plus declared availability lag; it must be no later than the prediction origin for a usable feature. |
 | **Unpublished window** | Open lower bound at the latest publishable source timestamp, through the sampled row timestamp inclusive. Alter only declared source-column values in this interval. |
 | **Effective alteration** | At least one in-window value changes while native dtype and all outside-window values and scalar representations are preserved. |
+| **Entity holdout** | Test entity IDs are absent from the training partition, as required by the unseen-entity prediction goal. |

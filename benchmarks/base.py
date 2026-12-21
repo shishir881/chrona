@@ -29,7 +29,11 @@ class Regime:
 
     @property
     def entities(self) -> tuple[str, ...]:
-        return ("A",) if self.panel == "single" else tuple(f"E{i}" for i in range(10))
+        if self.panel == "single":
+            return ("A",)
+        if self.panel == "pair":
+            return ("A", "B")
+        return tuple(f"E{i}" for i in range(10))
 
 
 @dataclass(frozen=True)

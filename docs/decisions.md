@@ -464,3 +464,25 @@ failed probe leaves the original LEAK intact and the depth incomplete.
 Valid perturbations in other columns survive a rejected column. CLEAR remains
 limited to the sampled, effective interventions. NumPy's internal adapter
 also retains its original array dtype.
+
+---
+
+## ADR-022 — Minimal valid panel for LK203 holdout recipes
+
+**Context.** The full benchmark grid includes single-series and ten-entity
+regimes. A nonempty train/test split with unseen test entities requires at
+least two entities. With a single entity, every nonempty split overlaps.
+
+**Decision.** For LK203, map the single-series regime to a two-entity panel,
+and retain all ten entities in the ten-entity regime. Use 64 observations
+per entity and select the first 16 timestamps for training and last 16 for
+testing. Keep training entities, training rows, test timestamps, split sizes,
+and frame contents equal between the leak and control. Change only the
+test entities: reuse the training half for the leak or hold out the other
+half for the control. The temporal gap is 33 observation steps, sufficient
+for every benchmark horizon. Declare `goal="new_entities"` in both cases.
+
+**Consequences.** Every grid entry has a meaningful leak and an honest
+holdout control. Both splits can leave the middle observations unused.
+The benchmark keeps its existing horizon, frequency, panel and seed grid;
+the expanded registry requires at least 40 fast and 1440 full observations.
