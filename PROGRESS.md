@@ -4,24 +4,28 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 2 — declared-context detectors
-**Micro-step:** 26 — complete
+**Micro-step:** 27 — red (expected)
 **Branch:** `stage-2/declared-context`
 **Last gate:** step 26 (`make gate`): 645 tests, coverage 92.47%, 40 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
 determinism 1.000, max_s 7.021. LK203 targeted fast: 4 observations, max_s
 0.717; targeted full: 144 observations, max_s 0.411. All expected verdicts.
-**Next turn:** say **next** for micro-step 27.
+**Current benchmark:** LK204 targeted red, 4 fast and 144 full observations,
+all unknown detector; recall 0.000, undetermined 1.000, parity 1.000,
+determinism 0.000.
+**Next turn:** say **next** for micro-step 28.
 
 ## Resume here
 
-Execute micro-step 27 only: write LK204's exact full-row duplicate leakage
-recipe and honest control, preserving all other inputs and supporting the
-full benchmark grid. Verify the actual cross-split row contents on both
-backends, then run the targeted expected-red benchmark before implementing
-LK204. Update the observation minima for the expanded registry, write the
-learning note, update the tracker, commit and stop. LK102, LK103, LK203
-and the LK101 correction are complete. Hosted CI verification remains
-unconfirmed (HTTP 404).
+Execute micro-step 28 only: implement LK204's exact full-row cross-split
+duplicate detector and core tests. Hashes may identify candidate pairs;
+verify exact row identity before LEAK, including all columns and original
+row positions. Handle unsupported or lossy representations conservatively,
+including missing values, mixed scalar types and timestamp precision.
+Return UNDETERMINED for an incomplete check unless a reproducible exact
+duplicate is independently proven. Turn the LK204 benchmark green, run
+`make gate`, write the learning note, update the tracker, commit and stop.
+Hosted CI verification remains unconfirmed (HTTP 404).
 
 ## Stage map
 
@@ -29,7 +33,7 @@ unconfirmed (HTTP 404).
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
-| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203 and LK101 follow-up complete | in progress |
+| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203 and LK101 follow-up complete; LK204 recipes red | in progress |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -101,8 +105,9 @@ existing thresholds and real controls. H8 records external CI evidence.
 | 23 | LK101 schema-preserving perturbation regression and correction | done | 4ee3cb4 | [23](docs/learn/23-lk101-schema-preservation.md) |
 | 24 | LK203 entity overlap red recipe and honest control | done (red) | 78c2138 | [24](docs/learn/24-lk203-red-recipes.md) |
 | 25 | LK203 detector and core tests | done | fdf8f7e | [25](docs/learn/25-lk203-detector.md) |
-| 26 | LK203 torture fixtures, documentation and benchmark | done | this commit | [26](docs/learn/26-lk203-torture-docs.md) |
-| 27 | LK204 exact-duplicate red recipe and honest control | next | — | — |
+| 26 | LK203 torture fixtures, documentation and benchmark | done | d16d6ee | [26](docs/learn/26-lk203-torture-docs.md) |
+| 27 | LK204 exact-duplicate red recipe and honest control | done (red) | this commit | [27](docs/learn/27-lk204-red-recipes.md) |
+| 28 | LK204 detector and core tests | next | — | — |
 
 ## Outstanding release work
 
@@ -541,6 +546,23 @@ existing thresholds and real controls. H8 records external CI evidence.
   Reports retained in `benchmarks/results/gate-lk203-step26-fast.json`
   and `gate-lk203-step26-full.json`.
 
+### 27 — LK204 exact-duplicate red recipes (2026-12-22)
+
+- Added two paired cases using a unique chronological control and one
+  exact training-row copy at the first test position. All other row
+  values, schema, frame height, split positions and goal remain equal.
+  ADR-024 records the exact full-row recipe and temporal consequences.
+- Verified actual row tuples on both backends in every regime and the
+  fast default. The control has a 33-step temporal gap, and the leak has
+  exactly one distinct cross-split duplicate. Raised minimum observation
+  counts to 44 fast and 1584 full. 32 recipe and harness tests passed;
+  Ruff and mypy passed.
+- Targeted red as expected: 4 fast and 144 full observations, all
+  `ValueError: unknown detector code(s): LK204`. Recall 0.000,
+  undetermined 1.000, parity 1.000, determinism 0.000. Red reports retained
+  in `benchmarks/results/gate-lk204-step27-fast-red.json` and
+  `benchmarks/results/gate-lk204-step27-full-red.json`.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -589,3 +611,4 @@ existing thresholds and real controls. H8 records external CI evidence.
 | **Entity holdout** | Test entity IDs are absent from the training partition, as required by the unseen-entity prediction goal. |
 | **Shared entity ID** | An exact typed scalar identifier observed in both split partitions; LK203 retains first-occurrence row positions for reproducible evidence. |
 | **Exact entity membership** | Comparison of losslessly normalized typed scalar IDs in the selected split rows, independent of category codes and row index labels. |
+| **Exact cross-split duplicate** | Identical values in every input column at two distinct row positions, one selected for training and one for testing. |

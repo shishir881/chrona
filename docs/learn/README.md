@@ -43,6 +43,10 @@ stay comparable across stages.
 - [25 — Exact entity membership](25-lk203-detector.md)
 - [26 — Entity-overlap torture tests and documentation](26-lk203-torture-docs.md)
 
+### LK204 — exact duplicates
+
+- [27 — Exact-duplicate red recipes](27-lk204-red-recipes.md)
+
 The [Stage 2 micro-step table](../../PROGRESS.md#stage-2-micro-steps) records
 completed commits and notes. [Resume here](../../PROGRESS.md#resume-here)
 identifies the next step.

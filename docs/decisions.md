@@ -512,3 +512,26 @@ ambiguous numeric identities, and qualifies the exact count as a lower bound
 when IDs are unknown. An incomplete check without a definite leak yields
 UNDETERMINED. The sample remains deterministic without sorting heterogeneous
 IDs or relying on hash-table iteration order.
+
+---
+
+## ADR-024 — Exact full-row duplicate benchmark pair
+
+**Context.** LK204 must detect exact cross-split row copies, including
+timestamp, entity, target and feature columns. The recipe needs a genuine
+duplicate with disjoint split positions.
+
+**Decision.** Use 64 observations per entity, train on the first 16
+timestamps and test on the final 16. The honest frame contains unique
+full rows and a 33-step temporal gap, sufficient for every benchmark
+horizon. In the leak, replace the first test row with the first training
+row, keeping all other row values, native dtypes, frame shape, split
+positions and parameters equal. Preserve pandas index labels. Include
+single- and ten-entity panels at both cadences and all horizons.
+
+**Consequences.** Each leak contains exactly one cross-split duplicated
+full row. The copied timestamp introduces temporal overlap as a natural
+consequence of copying every column; the targeted benchmark selects
+LK204 alone. Tests verify exact row contents independently of the
+detector's hashing implementation. The expanded registry requires at least
+44 fast and 1584 full observations.
