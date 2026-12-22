@@ -170,11 +170,17 @@ def test_measured_lookahead_depth_increases_required_gap(backend: str) -> None:
 
     # Default dispatch must run the depth producer before its consumer.
     report = chrona.audit(inputs.data, **kwargs, transform_fn=lead_shift)
-    assert report.scope["detectors_run"] == ["LK101", "LK201", "LK202"]
+    run_codes = report.scope["detectors_run"]
+    assert isinstance(run_codes, list)
+    assert set(run_codes) == {"LK101", "LK201", "LK202", "LK203"}
+    assert run_codes.index("LK101") < run_codes.index("LK202")
     assert report.scope["depth_measured"] is True
     assert report.scope["lookahead_depth"] == 1
     findings = {finding.code: finding for finding in report.findings}
     assert findings["LK201"].verdict is Verdict.CLEAR
+    assert findings["LK203"].verdict is Verdict.CLEAR
+    assert findings["LK203"].evidence is not None
+    assert findings["LK203"].evidence.details["overlap_count"] == 1
     lookahead = findings["LK101"]
     assert lookahead.verdict is Verdict.LEAK
     assert lookahead.evidence is not None

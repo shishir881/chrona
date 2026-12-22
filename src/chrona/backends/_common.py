@@ -91,6 +91,17 @@ def _as_python(value: Any) -> Any:
     return value
 
 
+def scalar_entity_key(value: Any) -> tuple[str, Any] | None:
+    """Return a lossless typed ID for ordinary scalar entity values."""
+    if isinstance(value, np.generic):
+        if value.dtype.kind not in "biufSU":
+            return None
+        value = value.item()
+    if type(value) in (str, bool, int, float, bytes) and not is_missing(value):
+        return type(value).__name__, value
+    return None
+
+
 def freeze(value: Any) -> Any:
     """Return a hashable, equality-stable key for row alignment."""
 

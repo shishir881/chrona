@@ -486,3 +486,29 @@ for every benchmark horizon. Declare `goal="new_entities"` in both cases.
 holdout control. Both splits can leave the middle observations unused.
 The benchmark keeps its existing horizon, frequency, panel and seed grid;
 the expanded registry requires at least 40 fast and 1440 full observations.
+
+---
+
+## ADR-023 — Exact and incomplete entity membership checks
+
+**Context.** LK203 needs reproducible entity membership rather than temporal
+order or approximate feature equality. A missing ID cannot demonstrate that
+two rows belong to the same entity. Composite and temporal IDs can lose
+identity through backend conversion (for example nanosecond timestamps
+converted to Python datetimes).
+
+**Decision.** Compare exact scalar string, numeric, boolean and byte IDs
+with type identity preserved. Equal numeric values of different types
+across partitions are ambiguous unless an exact shared ID supplies a
+witness. Treat missing, composite, temporal and unsupported IDs as unknown.
+Retain the first train/test row position for each exact ID, count all exact
+shared IDs, and include at most ten in evidence, in training-split order.
+Report overlap informationally for the future-time goal after a complete
+check.
+
+**Consequences.** A definite overlap proves LEAK under the new-entity goal
+even if other IDs are unknown. The evidence identifies unknown rows, flags
+ambiguous numeric identities, and qualifies the exact count as a lower bound
+when IDs are unknown. An incomplete check without a definite leak yields
+UNDETERMINED. The sample remains deterministic without sorting heterogeneous
+IDs or relying on hash-table iteration order.
