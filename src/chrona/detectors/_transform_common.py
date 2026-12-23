@@ -68,6 +68,7 @@ def validate_output(
     *,
     code: str,
     align_to_input: bool = False,
+    exact_keys: bool = False,
 ) -> tuple[FrameLike | None, Finding | None]:
     try:
         frame = _coerce_output(output)
@@ -96,7 +97,23 @@ def validate_output(
     # Validate the full key set before slicing. Empty prefixes otherwise compare equal.
     try:
         original = cast(Frame, ctx.frame)
-        _, aligned = original.key_align(cast(Frame, frame), list(keys))
+        if exact_keys:
+            expected_keys = list(
+                zip(*(original.exact_column_keys(name) for name in keys), strict=True)
+            )
+            actual_keys = list(zip(*(frame.exact_column_keys(name) for name in keys), strict=True))
+            if any(None in key for key in (*expected_keys, *actual_keys)):
+                raise FrameError("unsupported exact output key")
+            positions = {key: i for i, key in enumerate(actual_keys)}
+            if (
+                len(set(expected_keys)) != expected
+                or len(positions) != expected
+                or set(expected_keys) != positions.keys()
+            ):
+                raise FrameError("exact row keys differ or are not unique")
+            aligned = cast(Frame, frame).take([positions[key] for key in expected_keys])
+        else:
+            _, aligned = original.key_align(cast(Frame, frame), list(keys))
     except (TypeError, ValueError, FrameError) as exc:
         return None, unalignable(code, keys, f"output keys differ from input keys: {exc}")
     return aligned if align_to_input else frame, None

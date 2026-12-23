@@ -172,12 +172,13 @@ def test_measured_lookahead_depth_increases_required_gap(backend: str) -> None:
     report = chrona.audit(inputs.data, **kwargs, transform_fn=lead_shift)
     run_codes = report.scope["detectors_run"]
     assert isinstance(run_codes, list)
-    assert set(run_codes) == {"LK101", "LK201", "LK202", "LK203", "LK204"}
+    assert set(run_codes) == {"LK101", "LK201", "LK202", "LK203", "LK204", "LK205"}
     assert run_codes.index("LK101") < run_codes.index("LK202")
     assert report.scope["depth_measured"] is True
     assert report.scope["lookahead_depth"] == 1
     findings = {finding.code: finding for finding in report.findings}
     assert findings["LK201"].verdict is Verdict.CLEAR
+    assert findings["LK205"].verdict is Verdict.UNDETERMINED
     assert findings["LK204"].verdict is Verdict.CLEAR
     assert findings["LK203"].verdict is Verdict.CLEAR
     assert findings["LK203"].evidence is not None

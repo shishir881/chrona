@@ -52,6 +52,7 @@ stay comparable across stages.
 ### LK205 — cross-entity look-ahead
 
 - [30 — Cross-entity and holdout red recipes](30-lk205-red-recipes.md)
+- [31 — Cross-entity perturbation proofs](31-lk205-detector.md)
 
 The [Stage 2 micro-step table](../../PROGRESS.md#stage-2-micro-steps) records
 completed commits and notes. [Resume here](../../PROGRESS.md#resume-here)

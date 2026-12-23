@@ -4,31 +4,24 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 2 — declared-context detectors
-**Micro-step:** 30 — red (expected)
+**Micro-step:** 31 — complete
 **Branch:** `stage-2/declared-context`
-**Last gate:** step 29 (`make gate`): 735 tests, coverage 92.49%, 44 fast
+**Last gate:** step 31 (`make gate`): 823 tests, coverage 91.61%, 52 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 7.112. LK204 targeted fast: 4 observations, max_s
-0.573; targeted full: 144 observations, max_s 0.557. All expected verdicts.
-**Current benchmark:** LK205 targeted red, 8 fast and 288 full observations,
-all unknown detector; recall 0.000, undetermined 1.000, parity 1.000,
-determinism 0.000.
-**Next turn:** say **next** for micro-step 31.
+determinism 1.000, max_s 7.374. LK205 targeted fast: 8 observations, max_s
+7.905; targeted full: 288 observations, max_s 7.774. All expected verdicts.
+**Next turn:** say **next** for micro-step 32.
 
 ## Resume here
 
-Execute micro-step 31 only: implement LK205's isolated cross-entity
-perturbation proofs for both declared goals. In future-time mode alter
-one source entity's future values and compare other entities' earlier
-outputs; in new-entity holdout mode alter held-out entity values throughout
-the input and compare selected training output rows. Follow ADR-026.
-Use deterministic seeded pair sampling within the time budget, report
-sample coverage, validate alignment and effective schema-preserving
-trials, and repeat triggering outputs before LEAK. Unsupported,
-inapplicable or incomplete sampled work is UNDETERMINED unless a valid
-proof exists. Add core both-backend tests, turn the LK205 benchmark green,
-run `make gate`, write the learning note, update the tracker, commit and
-stop. Hosted CI verification remains unconfirmed (HTTP 404).
+Execute micro-step 32 only: add LK205 torture fixtures and detector
+documentation. Verify irregular and unsorted panels, disjoint temporal
+ranges, singleton entities, missing keys, mixed IDs, one-row test sets,
+schema-preserving input changes, exact native temporal/output alignment,
+unsupported cells, failure handling, sampled coverage and deterministic
+evidence on both backends. Run targeted LK205 benchmarks and `make gate`,
+write the learning note, update the tracker, commit and stop. Hosted CI
+verification remains unconfirmed (HTTP 404).
 
 ## Stage map
 
@@ -36,7 +29,7 @@ stop. Hosted CI verification remains unconfirmed (HTTP 404).
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
-| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204 and LK101 follow-up complete; LK205 recipes red | in progress |
+| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204 and LK101 follow-up complete; LK205 green | in progress |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -112,8 +105,9 @@ existing thresholds and real controls. H8 records external CI evidence.
 | 27 | LK204 exact-duplicate red recipe and honest control | done (red) | c23f9e2 | [27](docs/learn/27-lk204-red-recipes.md) |
 | 28 | LK204 detector and core tests | done | 7e6805b | [28](docs/learn/28-lk204-detector.md) |
 | 29 | LK204 torture fixtures, documentation and benchmark | done | 8e776f1 | [29](docs/learn/29-lk204-torture-docs.md) |
-| 30 | LK205 cross-entity and holdout red recipes | done (red) | this commit | [30](docs/learn/30-lk205-red-recipes.md) |
-| 31 | LK205 detector and core tests | next | — | — |
+| 30 | LK205 cross-entity and holdout red recipes | done (red) | bd2bbe8 | [30](docs/learn/30-lk205-red-recipes.md) |
+| 31 | LK205 detector and core tests | done | this commit | [31](docs/learn/31-lk205-detector.md) |
+| 32 | LK205 torture fixtures, documentation and benchmark | next | — | — |
 
 ## Outstanding release work
 
@@ -625,6 +619,28 @@ existing thresholds and real controls. H8 records external CI evidence.
   in `benchmarks/results/gate-lk205-step30-fast-red.json` and
   `benchmarks/results/gate-lk205-step30-full-red.json`.
 
+### 31 — LK205 cross-entity perturbation detector (2026-12-23)
+
+- Registered LK205 with future-time source/affected quantile windows and
+  disjoint unseen-entity holdout mode. At most two seeded source groups
+  are selected, with all eligible affected entities and shared
+  source/cutoff reruns. Evidence reports possible, eligible and sampled
+  pairs, completed windows and verified triggering cells. ADR-027
+  records the scope and proof semantics.
+- Reused schema-preserving perturbations and verified exact outside-window
+  values. Exact native keys align outputs and preserve nanosecond cutoff
+  ordering; baseline and triggering outputs are repeated in isolation.
+  Added core both-backend tests and updated default-dispatch integration.
+- 86 targeted detector and recipe tests passed before the precision
+  follow-up; all four native precision regressions passed. The final
+  full gate includes 36 LK205 core cases.
+- `make gate`: 823 passed, coverage 91.61%, 52 observations, false alarms
+  0, recall 1.000, undetermined 0.000, parity 1.000, determinism 1.000,
+  max_s 7.374. LK205 targeted fast: 8 observations, max_s 7.905;
+  targeted full: 288 observations, max_s 7.774. All expected verdicts.
+  Reports retained in `benchmarks/results/gate-lk205-step31-fast.json`
+  and `gate-lk205-step31-full.json`.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -677,3 +693,4 @@ existing thresholds and real controls. H8 records external CI evidence.
 | **Exact row key** | Complete tuple of losslessly encoded typed cells, compared after a stable row hash identifies a candidate pair. |
 | **Canonical duplicate witness** | Original train/test positions with identical complete typed row keys; the stored hash identifies the verified row. |
 | **Cross-entity dependency** | A feature for one entity changes when another entity's input values change; temporal or holdout constraints determine whether that dependency is leakage. |
+| **Directed entity pair** | A source entity whose values are perturbed and a different affected entity whose eligible feature outputs are compared. |

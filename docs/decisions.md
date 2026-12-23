@@ -590,3 +590,38 @@ rows. The future-time proof must alter a source entity's future values
 and compare another entity's earlier outputs. Recipe tests verify actual
 feature values and direct source interventions. The registry now
 requires 52 fast and 1872 full observations.
+
+---
+
+## ADR-027 — LK205 sampled windows and reproducible cross-entity proofs
+
+**Context.** Directed entity pairs can grow quadratically. A future-time
+check must distinguish the source's unavailable future values from the
+affected entity's earlier outputs. Entity holdout instead excludes all
+values of held-out entities from training features.
+
+**Decision.** For future-time pairs, select quantile cutoffs on each
+affected entity's time axis, retaining cutoffs with nonempty source future
+rows and affected prefixes. For holdout, require disjoint train/test
+entity IDs; alter each selected held-out source throughout the input and
+compare only selected training outputs. Select at most two eligible
+source entities deterministically from the seed and include every
+eligible affected entity for those sources. Identical source/cutoff
+windows share reruns. Report possible, eligible and sampled pair counts
+and completed windows.
+
+Use the existing noise, flip and missing modes and schema-preserving
+alteration guard. Verify exact outside-window keys and an effective
+inside-window change. Reject unknown input columns conservatively.
+Compare exact native key sets to align output rows, using native temporal
+ticks for cutoff ordering. Reproduce the baseline and any triggering
+output with isolated runs and strict canonical output keys, retaining
+the shared float comparison tolerance.
+
+**Consequences.** CLEAR is limited to completed sampled pairs and
+effective interventions. Missing or unsupported context, an incomplete
+sample, a failed transform or nonrepeatable output yields UNDETERMINED.
+A confirmed LEAK records the source, affected row, cutoff identity,
+changed columns, mode, trial seed and before/after keys. Source-group
+sampling shares work across affected entities and limits ordinary
+regular-panel cases to 18 temporal or six holdout trials.

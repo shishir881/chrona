@@ -214,6 +214,16 @@ def exact_temporal_key(
     return prefix + str(value * scale).encode("ascii")
 
 
+def temporal_order_key(value: bytes | None) -> int:
+    """Read the exact nanosecond ordering of a canonical temporal cell."""
+    if value is not None:
+        if value.startswith((_DATETIME + b"A", _DATETIME + b"N")):
+            return int(value[2:])
+        if value.startswith(_TIMEDELTA):
+            return int(value[1:])
+    raise FrameError("time key has no exact temporal representation")
+
+
 def exact_value_key(value: Any) -> bytes | None:
     """Lossless typed row-comparison key; None means unsupported, not missing."""
     if isinstance(value, np.datetime64 | np.timedelta64):

@@ -9,6 +9,7 @@ from chrona.detectors import lk201_split_order as _lk201_split_order  # noqa: F4
 from chrona.detectors import lk202_gap as _lk202_gap  # noqa: F401
 from chrona.detectors import lk203_entity_overlap as _lk203_entity_overlap  # noqa: F401
 from chrona.detectors import lk204_duplicates as _lk204_duplicates  # noqa: F401
+from chrona.detectors import lk205_cross_entity as _lk205_cross_entity  # noqa: F401
 from chrona.detectors.registry import all_detectors, get_detector, register
 
 __all__ = ["all_detectors", "get_detector", "register"]
