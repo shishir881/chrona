@@ -4,23 +4,25 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 2 — declared-context detectors
-**Micro-step:** 28 — complete
+**Micro-step:** 29 — complete
 **Branch:** `stage-2/declared-context`
-**Last gate:** step 28 (`make gate`): 702 tests, coverage 92.27%, 44 fast
+**Last gate:** step 29 (`make gate`): 735 tests, coverage 92.49%, 44 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 7.537. LK204 targeted fast: 4 observations, max_s
-0.526; targeted full: 144 observations, max_s 0.611. All expected verdicts.
-**Next turn:** say **next** for micro-step 29.
+determinism 1.000, max_s 7.112. LK204 targeted fast: 4 observations, max_s
+0.573; targeted full: 144 observations, max_s 0.557. All expected verdicts.
+**Next turn:** say **next** for micro-step 30.
 
 ## Resume here
 
-Execute micro-step 29 only: add LK204 torture fixtures and detector
-documentation. Verify categorical and nullable values, timestamp precision,
-mixed types, exact float equality, integer extremes, unsupported cells,
-hash collisions, unsorted positions, bounded evidence and split edge cases
-on both backends. Run targeted LK204 benchmarks and `make gate`, write the
-learning note, update the tracker, commit and stop. Hosted CI verification
-remains unconfirmed (HTTP 404).
+Execute micro-step 30 only: write LK205 cross-entity look-ahead and
+unseen-entity holdout benchmark recipe pairs with honest controls.
+Use the declared goal to distinguish future-time and holdout mode,
+support the full regime grid, and verify actual feature dependencies
+on both backends. Run the targeted expected-red benchmark before
+implementing LK205. Update observation minima, write the learning note,
+update the tracker, commit and stop. LK102, LK103, LK203, LK204 and the
+LK101 correction are complete. Hosted CI verification remains
+unconfirmed (HTTP 404).
 
 ## Stage map
 
@@ -28,7 +30,7 @@ remains unconfirmed (HTTP 404).
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
-| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203 and LK101 follow-up complete; LK204 green | in progress |
+| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204 and LK101 follow-up complete | in progress |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -102,8 +104,9 @@ existing thresholds and real controls. H8 records external CI evidence.
 | 25 | LK203 detector and core tests | done | fdf8f7e | [25](docs/learn/25-lk203-detector.md) |
 | 26 | LK203 torture fixtures, documentation and benchmark | done | d16d6ee | [26](docs/learn/26-lk203-torture-docs.md) |
 | 27 | LK204 exact-duplicate red recipe and honest control | done (red) | c23f9e2 | [27](docs/learn/27-lk204-red-recipes.md) |
-| 28 | LK204 detector and core tests | done | this commit | [28](docs/learn/28-lk204-detector.md) |
-| 29 | LK204 torture fixtures, documentation and benchmark | next | — | — |
+| 28 | LK204 detector and core tests | done | 7e6805b | [28](docs/learn/28-lk204-detector.md) |
+| 29 | LK204 torture fixtures, documentation and benchmark | done | this commit | [29](docs/learn/29-lk204-torture-docs.md) |
+| 30 | LK205 cross-entity and holdout red recipes | next | — | — |
 
 ## Outstanding release work
 
@@ -579,6 +582,24 @@ existing thresholds and real controls. H8 records external CI evidence.
   Reports retained in `benchmarks/results/gate-lk204-step28-fast.json`
   and `gate-lk204-step28-full.json`.
 
+### 29 — LK204 torture fixtures and documentation (2026-12-23)
+
+- Added 33 torture cases for categorical/enum labels, nullable integer
+  and boolean values, unsigned 64-bit extremes, adjacent float32 values,
+  signed zero, infinity, binary strings, date/duration values, DST folds,
+  native timestamp units, mixed scalar types and unsupported objects.
+- Forced hash collisions across unsorted split positions and verified
+  first matching row pairs, bounded evidence, deterministic output,
+  independent valid proofs and invalid split refusal. The existing
+  detector contract passed all cases.
+- Added and indexed `docs/detectors/lk204.md` and the learning note.
+- `make gate`: 735 passed, coverage 92.49%, 44 observations, false alarms
+  0, recall 1.000, undetermined 0.000, parity 1.000, determinism 1.000,
+  max_s 7.112. Targeted LK204 fast: 4 observations, max_s 0.573;
+  targeted full: 144 observations, max_s 0.557. All expected verdicts.
+  Reports retained in `benchmarks/results/gate-lk204-step29-fast.json`
+  and `gate-lk204-step29-full.json`.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -629,3 +650,4 @@ existing thresholds and real controls. H8 records external CI evidence.
 | **Exact entity membership** | Comparison of losslessly normalized typed scalar IDs in the selected split rows, independent of category codes and row index labels. |
 | **Exact cross-split duplicate** | Identical values in every input column at two distinct row positions, one selected for training and one for testing. |
 | **Exact row key** | Complete tuple of losslessly encoded typed cells, compared after a stable row hash identifies a candidate pair. |
+| **Canonical duplicate witness** | Original train/test positions with identical complete typed row keys; the stored hash identifies the verified row. |

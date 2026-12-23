@@ -17,5 +17,5 @@ Each page must state:
 | LK201 | [lk201.md](lk201.md) — temporal order of split | 1 |
 | LK202 | [lk202.md](lk202.md) — gap / embargo | 1 |
 | LK203 | [lk203.md](lk203.md) — entity overlap | 2 |
-| LK204 | exact duplicates across split | 2 |
+| LK204 | [lk204.md](lk204.md) — exact duplicates across split | 2 |
 | LK205 | cross-entity look-ahead | 2 |
