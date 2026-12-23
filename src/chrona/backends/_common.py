@@ -202,15 +202,70 @@ def encode_value(value: Any) -> bytes:
     return _OTHER + encoded
 
 
-def hash_values(values: Sequence[Any]) -> int:
-    """Hash one row's canonically encoded values to a 64-bit integer."""
+def exact_temporal_key(
+    value: int, unit: str, *, duration: bool = False, aware: bool = False
+) -> bytes | None:
+    """Encode native temporal ticks without narrowing to microseconds."""
+    scales = {"s": 1_000_000_000, "ms": 1_000_000, "us": 1_000, "ns": 1}
+    scale = scales.get(unit)
+    if scale is None:
+        return None
+    prefix = _TIMEDELTA if duration else _DATETIME + (b"A" if aware else b"N")
+    return prefix + str(value * scale).encode("ascii")
 
+
+def exact_value_key(value: Any) -> bytes | None:
+    """Lossless typed row-comparison key; None means unsupported, not missing."""
+    if isinstance(value, np.datetime64 | np.timedelta64):
+        if np.isnat(value):
+            return _NULL
+        unit, multiplier = np.datetime_data(value.dtype)
+        return exact_temporal_key(
+            int(value.astype("int64")) * multiplier,
+            unit,
+            duration=isinstance(value, np.timedelta64),
+        )
+    if isinstance(value, np.generic):
+        if value.dtype.kind not in "biufSU":
+            return None
+        value = value.item()
+    if (
+        value is None
+        or (type(value) is float and math.isnan(value))
+        or (
+            type(value).__module__.startswith("pandas.")
+            and type(value).__name__ in {"NAType", "NaTType"}
+        )
+    ):
+        return _NULL
+    if type(value) is int:
+        return _INT + str(value).encode("ascii")
+    if type(value) is datetime:
+        aware = value.utcoffset() is not None
+        timestamp = value if aware else value.replace(tzinfo=None)
+        return exact_temporal_key(_utc_nanoseconds(timestamp), "ns", aware=aware)
+    if type(value) is timedelta:
+        micros = (value.days * 86_400 + value.seconds) * 1_000_000 + value.microseconds
+        return exact_temporal_key(micros, "us", duration=True)
+    if type(value) is str:
+        return _STR + value.encode("utf-8", errors="surrogatepass")
+    if type(value) in (bool, float, bytes, date):
+        return encode_value(value)
+    return None
+
+
+def hash_encoded_values(values: Sequence[bytes]) -> int:
+    """Hash a row of canonical keys, keeping cell boundaries unambiguous."""
     digest = hashlib.blake2b(digest_size=8)
     for value in values:
-        encoded = encode_value(value)
-        digest.update(len(encoded).to_bytes(4, "little"))
-        digest.update(encoded)
+        digest.update(len(value).to_bytes(4, "little"))
+        digest.update(value)
     return int.from_bytes(digest.digest(), "little")
+
+
+def hash_values(values: Sequence[Any]) -> int:
+    """Hash one row's canonically encoded values to a 64-bit integer."""
+    return hash_encoded_values([encode_value(value) for value in values])
 
 
 def quantile_index(n: int, q: float) -> int:

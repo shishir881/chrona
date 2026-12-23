@@ -535,3 +535,30 @@ consequence of copying every column; the targeted benchmark selects
 LK204 alone. Tests verify exact row contents independently of the
 detector's hashing implementation. The expanded registry requires at least
 44 fast and 1584 full observations.
+
+---
+
+## ADR-025 — Exact duplicate witnesses require complete row keys
+
+**Context.** A 64-bit hash can collide. The original general-purpose row
+encoder also normalizes temporal values through Python datetimes and falls
+back to object representations. Those encodings alone cannot establish
+exact full-row identity, particularly for nanosecond timestamps.
+
+**Decision.** Build strict typed cell keys for LK204 through the backend
+adapters. Preserve all integer values, binary and string contents, exact
+floating-point values, dates, and datetime/duration ticks using native
+second, millisecond, microsecond or nanosecond precision. Distinguish aware
+and naive timestamps and normalize aware timestamps to UTC. Retain ADR-005's
+logical null sentinel and signed-zero equality. Use categorical labels.
+Reject unsupported objects and unresolvable temporal units as unknown.
+Hash the length-delimited cell keys with the existing BLAKE2b algorithm
+and verify the complete cell-key tuple on each candidate hash match.
+
+**Consequences.** The evidence records distinct duplicated rows, matched
+test-row counts, and up to ten original position pairs with their hashes.
+Rows with unsupported cells leave the check incomplete, except when a
+separate complete row pair proves LEAK. Counts are lower bounds in that
+case. Unused rows cannot make the selected split inconclusive. The
+general-purpose row hash encoding remains available for existing callers;
+LK204 uses the stricter proof encoding.

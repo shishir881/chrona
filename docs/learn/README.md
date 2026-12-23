@@ -46,6 +46,7 @@ stay comparable across stages.
 ### LK204 — exact duplicates
 
 - [27 — Exact-duplicate red recipes](27-lk204-red-recipes.md)
+- [28 — Exact full-row duplicate proof](28-lk204-detector.md)
 
 The [Stage 2 micro-step table](../../PROGRESS.md#stage-2-micro-steps) records
 completed commits and notes. [Resume here](../../PROGRESS.md#resume-here)

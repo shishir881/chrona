@@ -17,6 +17,7 @@ from chrona.backends._common import (
     FrameError,
     RowDiff,
     effective_alteration,
+    exact_value_key,
     freeze,
     hash_values,
     is_missing,
@@ -101,6 +102,9 @@ class ArrayFrame:
 
     def column(self, name: str) -> list[Any]:
         return list(self._values[:, self._position(name)].tolist())
+
+    def exact_column_keys(self, name: str) -> list[bytes | None]:
+        return [exact_value_key(value) for value in self._values[:, self._position(name)]]
 
     def schema(self) -> dict[str, str]:
         return {

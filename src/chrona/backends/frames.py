@@ -22,6 +22,8 @@ from chrona.backends._common import (
     RowDiff,
     UnsupportedBackendError,
     effective_alteration,
+    exact_temporal_key,
+    exact_value_key,
     freeze,
     hash_values,
     is_missing,
@@ -150,6 +152,45 @@ class Frame:
         if name not in self.columns():
             raise FrameError(f"column not found: {name}")
         return list(self._df[name].to_list())
+
+    def exact_column_keys(self, name: str) -> list[bytes | None]:
+        """Use native temporal precision and strict scalar encodings for duplicate checks."""
+        series = self._native[name]
+        if self.backend() == "pandas":
+            import pandas as pd
+
+            keys: list[bytes | None] = []
+            for value in series.tolist():
+                if isinstance(value, pd.Timestamp | pd.Timedelta):
+                    raw = value.asm8
+                    unit, multiplier = np.datetime_data(raw.dtype)
+                    keys.append(
+                        exact_temporal_key(
+                            int(raw.astype("int64")) * multiplier,
+                            unit,
+                            duration=isinstance(value, pd.Timedelta),
+                            aware=isinstance(value, pd.Timestamp) and value.tzinfo is not None,
+                        )
+                    )
+                else:
+                    keys.append(exact_value_key(value))
+            return keys
+        import polars as pl
+
+        dtype = series.dtype
+        if isinstance(dtype, pl.Datetime | pl.Duration):
+            return [
+                exact_value_key(None)
+                if value is None
+                else exact_temporal_key(
+                    value,
+                    dtype.time_unit,
+                    duration=isinstance(dtype, pl.Duration),
+                    aware=isinstance(dtype, pl.Datetime) and dtype.time_zone is not None,
+                )
+                for value in series.to_physical().to_list()
+            ]
+        return [exact_value_key(value) for value in series.to_list()]
 
     def column_dtype(self, name: str) -> str:
         """Native dtype signature, for checking schema preservation within a backend."""
