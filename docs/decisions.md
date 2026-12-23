@@ -562,3 +562,31 @@ separate complete row pair proves LEAK. Counts are lower bounds in that
 case. Unused rows cannot make the selected split inconclusive. The
 general-purpose row hash encoding remains available for existing callers;
 LK204 uses the stricter proof encoding.
+
+---
+
+## ADR-026 — Separate temporal and entity-holdout LK205 recipes
+
+**Context.** LK205 has a future-time cross-entity check and an entity-holdout
+check under the declared unseen-entity goal. A valid benchmark needs to
+distinguish unavailable future peer values from training exposure to
+held-out entity data.
+
+**Decision.** Use two entities for the minimal regime and ten for the
+large panel, with 64 regular observations per entity. Both pairs use
+early training and later test positions separated by 33 steps. In
+future-time mode, each output averages every other entity's next observed
+value for the leak and current observed value for the control. In
+holdout mode, train and test entities are disjoint. Each output uses
+a first-timestamp snapshot mean of held-out entities for the leak or
+training entities for the control. Both snapshot transforms are
+time-causal. The held-out source's initial observations are outside
+the selected test positions, because the entire held-out entity is
+unavailable for training.
+
+**Consequences.** The holdout proof must perturb held-out entity values
+even outside the selected test positions and compare training output
+rows. The future-time proof must alter a source entity's future values
+and compare another entity's earlier outputs. Recipe tests verify actual
+feature values and direct source interventions. The registry now
+requires 52 fast and 1872 full observations.

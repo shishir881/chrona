@@ -4,25 +4,31 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 2 — declared-context detectors
-**Micro-step:** 29 — complete
+**Micro-step:** 30 — red (expected)
 **Branch:** `stage-2/declared-context`
 **Last gate:** step 29 (`make gate`): 735 tests, coverage 92.49%, 44 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
 determinism 1.000, max_s 7.112. LK204 targeted fast: 4 observations, max_s
 0.573; targeted full: 144 observations, max_s 0.557. All expected verdicts.
-**Next turn:** say **next** for micro-step 30.
+**Current benchmark:** LK205 targeted red, 8 fast and 288 full observations,
+all unknown detector; recall 0.000, undetermined 1.000, parity 1.000,
+determinism 0.000.
+**Next turn:** say **next** for micro-step 31.
 
 ## Resume here
 
-Execute micro-step 30 only: write LK205 cross-entity look-ahead and
-unseen-entity holdout benchmark recipe pairs with honest controls.
-Use the declared goal to distinguish future-time and holdout mode,
-support the full regime grid, and verify actual feature dependencies
-on both backends. Run the targeted expected-red benchmark before
-implementing LK205. Update observation minima, write the learning note,
-update the tracker, commit and stop. LK102, LK103, LK203, LK204 and the
-LK101 correction are complete. Hosted CI verification remains
-unconfirmed (HTTP 404).
+Execute micro-step 31 only: implement LK205's isolated cross-entity
+perturbation proofs for both declared goals. In future-time mode alter
+one source entity's future values and compare other entities' earlier
+outputs; in new-entity holdout mode alter held-out entity values throughout
+the input and compare selected training output rows. Follow ADR-026.
+Use deterministic seeded pair sampling within the time budget, report
+sample coverage, validate alignment and effective schema-preserving
+trials, and repeat triggering outputs before LEAK. Unsupported,
+inapplicable or incomplete sampled work is UNDETERMINED unless a valid
+proof exists. Add core both-backend tests, turn the LK205 benchmark green,
+run `make gate`, write the learning note, update the tracker, commit and
+stop. Hosted CI verification remains unconfirmed (HTTP 404).
 
 ## Stage map
 
@@ -30,7 +36,7 @@ unconfirmed (HTTP 404).
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
-| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204 and LK101 follow-up complete | in progress |
+| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204 and LK101 follow-up complete; LK205 recipes red | in progress |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -105,8 +111,9 @@ existing thresholds and real controls. H8 records external CI evidence.
 | 26 | LK203 torture fixtures, documentation and benchmark | done | d16d6ee | [26](docs/learn/26-lk203-torture-docs.md) |
 | 27 | LK204 exact-duplicate red recipe and honest control | done (red) | c23f9e2 | [27](docs/learn/27-lk204-red-recipes.md) |
 | 28 | LK204 detector and core tests | done | 7e6805b | [28](docs/learn/28-lk204-detector.md) |
-| 29 | LK204 torture fixtures, documentation and benchmark | done | this commit | [29](docs/learn/29-lk204-torture-docs.md) |
-| 30 | LK205 cross-entity and holdout red recipes | next | — | — |
+| 29 | LK204 torture fixtures, documentation and benchmark | done | 8e776f1 | [29](docs/learn/29-lk204-torture-docs.md) |
+| 30 | LK205 cross-entity and holdout red recipes | done (red) | this commit | [30](docs/learn/30-lk205-red-recipes.md) |
+| 31 | LK205 detector and core tests | next | — | — |
 
 ## Outstanding release work
 
@@ -600,6 +607,24 @@ existing thresholds and real controls. H8 records external CI evidence.
   Reports retained in `benchmarks/results/gate-lk204-step29-fast.json`
   and `gate-lk204-step29-full.json`.
 
+### 30 — LK205 cross-entity and holdout red recipes (2026-12-23)
+
+- Added two pairs for declared future-time and unseen-entity goals.
+  Future-time features average other entities at the next (leak) or
+  current (control) timestamp. Holdout features use a first-timestamp
+  snapshot of held-out (leak) or training (control) entities. Both holdout
+  transforms are time-causal; ADR-026 records the full-entity dependency.
+- The minimal regime uses a pair, and larger panels retain ten entities.
+  Each split has a 33-step temporal gap. Recipe tests verify the actual
+  feature values and directly perturb source observations to distinguish
+  each dependency. Raised minima to 52 fast and 1872 full observations.
+- 58 recipe and harness tests passed; Ruff and mypy passed.
+- Targeted red as expected: 8 fast and 288 full observations, all
+  `ValueError: unknown detector code(s): LK205`. Recall 0.000,
+  undetermined 1.000, parity 1.000, determinism 0.000. Red reports retained
+  in `benchmarks/results/gate-lk205-step30-fast-red.json` and
+  `benchmarks/results/gate-lk205-step30-full-red.json`.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -651,3 +676,4 @@ existing thresholds and real controls. H8 records external CI evidence.
 | **Exact cross-split duplicate** | Identical values in every input column at two distinct row positions, one selected for training and one for testing. |
 | **Exact row key** | Complete tuple of losslessly encoded typed cells, compared after a stable row hash identifies a candidate pair. |
 | **Canonical duplicate witness** | Original train/test positions with identical complete typed row keys; the stored hash identifies the verified row. |
+| **Cross-entity dependency** | A feature for one entity changes when another entity's input values change; temporal or holdout constraints determine whether that dependency is leakage. |

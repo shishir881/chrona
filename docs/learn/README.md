@@ -49,6 +49,10 @@ stay comparable across stages.
 - [28 — Exact full-row duplicate proof](28-lk204-detector.md)
 - [29 — Exact-duplicate torture tests and documentation](29-lk204-torture-docs.md)
 
+### LK205 — cross-entity look-ahead
+
+- [30 — Cross-entity and holdout red recipes](30-lk205-red-recipes.md)
+
 The [Stage 2 micro-step table](../../PROGRESS.md#stage-2-micro-steps) records
 completed commits and notes. [Resume here](../../PROGRESS.md#resume-here)
 identifies the next step.
