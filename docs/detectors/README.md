@@ -18,4 +18,4 @@ Each page must state:
 | LK202 | [lk202.md](lk202.md) — gap / embargo | 1 |
 | LK203 | [lk203.md](lk203.md) — entity overlap | 2 |
 | LK204 | [lk204.md](lk204.md) — exact duplicates across split | 2 |
-| LK205 | cross-entity look-ahead | 2 |
+| LK205 | [lk205.md](lk205.md) — cross-entity look-ahead | 2 |

@@ -625,3 +625,29 @@ A confirmed LEAK records the source, affected row, cutoff identity,
 changed columns, mode, trial seed and before/after keys. Source-group
 sampling shares work across affected entities and limits ordinary
 regular-panel cases to 18 temporal or six holdout trials.
+
+---
+
+## ADR-028 — LK205 mixed identities, unsupported cells and future-time split scope
+
+**Context.** LK205 pairs entities for perturbation, so ambiguous entity
+identities cannot be resolved by keeping a first occurrence as LK203 can.
+Input value columns may also contain unsupported cells, and the future-time
+check operates on entity time axes rather than split row positions.
+
+**Decision.** Treat equal numeric entity IDs with different scalar types
+(such as `True`, `1` and `1.0`) as ambiguous and return
+UNDETERMINED(missing_context) before planning. Exclude unsupported non-key
+value columns from perturbation. A reproducible proof using supported
+columns still returns LEAK; a negative check with any unsupported input
+column, refused alteration or incomplete effective window returns
+UNDETERMINED(not_applicable). Validate the supplied future-time split, but
+derive future-time cutoffs and affected rows from each entity's full time
+axis. Holdout mode uses the split entity sets and alters selected held-out
+source entities across all their input rows.
+
+**Consequences.** Mixed numeric identities never silently merge or choose
+an ordering. Unsupported cells cannot invalidate an independent proof or
+masquerade as CLEAR. Future-time proofs cover the supplied time axis even
+when unused rows exist, while holdout proofs remain tied to the supplied
+training split.

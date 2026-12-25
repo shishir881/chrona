@@ -3,24 +3,19 @@
 Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
-**Stage:** 2 — declared-context detectors
-**Micro-step:** 31 — complete
+**Stage:** 2 — declared-context detectors (complete locally)
+**Micro-step:** 32 — complete
 **Branch:** `stage-2/declared-context`
-**Last gate:** step 31 (`make gate`): 823 tests, coverage 91.61%, 52 fast
+**Last gate:** step 32 (`make gate`): 860 tests, coverage 91.86%, 52 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 7.374. LK205 targeted fast: 8 observations, max_s
-7.905; targeted full: 288 observations, max_s 7.774. All expected verdicts.
-**Next turn:** say **next** for micro-step 32.
+determinism 1.000, max_s 6.403. LK205 targeted fast: 8 observations, max_s
+7.279; targeted full: 288 observations, max_s 7.213. All expected verdicts.
+**Next turn:** say **next** to begin Stage 3 with micro-step 33.
 
 ## Resume here
 
-Execute micro-step 32 only: add LK205 torture fixtures and detector
-documentation. Verify irregular and unsorted panels, disjoint temporal
-ranges, singleton entities, missing keys, mixed IDs, one-row test sets,
-schema-preserving input changes, exact native temporal/output alignment,
-unsupported cells, failure handling, sampled coverage and deterministic
-evidence on both backends. Run targeted LK205 benchmarks and `make gate`,
-write the learning note, update the tracker, commit and stop. Hosted CI
+Stage 2 is complete locally. Do not start Stage 3 until micro-step 33 is
+recorded in this tracker with a short plan and file list. Hosted CI
 verification remains unconfirmed (HTTP 404).
 
 ## Stage map
@@ -29,7 +24,7 @@ verification remains unconfirmed (HTTP 404).
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
-| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204 and LK101 follow-up complete; LK205 green | in progress |
+| 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204, LK101 follow-up and LK205 complete locally; hosted CI unverified | complete locally |
 | 3 | CLI, docs, release 0.1.0 | not run | not started |
 
 ## Stage 1 workflow
@@ -107,7 +102,7 @@ existing thresholds and real controls. H8 records external CI evidence.
 | 29 | LK204 torture fixtures, documentation and benchmark | done | 8e776f1 | [29](docs/learn/29-lk204-torture-docs.md) |
 | 30 | LK205 cross-entity and holdout red recipes | done (red) | bd2bbe8 | [30](docs/learn/30-lk205-red-recipes.md) |
 | 31 | LK205 detector and core tests | done | this commit | [31](docs/learn/31-lk205-detector.md) |
-| 32 | LK205 torture fixtures, documentation and benchmark | next | — | — |
+| 32 | LK205 torture fixtures, documentation and benchmark | done | this commit | [32](docs/learn/32-lk205-torture-docs.md) |
 
 ## Outstanding release work
 
@@ -641,6 +636,25 @@ existing thresholds and real controls. H8 records external CI evidence.
   Reports retained in `benchmarks/results/gate-lk205-step31-fast.json`
   and `gate-lk205-step31-full.json`.
 
+### 32 — LK205 torture fixtures and documentation (2026-12-25)
+
+- Added 37 both-backend torture tests for irregular and unsorted panels,
+  disjoint temporal ranges, singleton entities, missing keys, mixed numeric
+  and categorical IDs, one-row holdout tests, schema-preserving input
+  changes, native nanosecond alignment, unsupported cells, isolated failures,
+  shifted keys, sampled coverage and deterministic evidence.
+- Added and indexed `docs/detectors/lk205.md`. ADR-028 records conservative
+  choices for ambiguous mixed numeric identities, unsupported value columns
+  and full-axis future-time cutoff planning. No detector source changed.
+- 129 targeted detector and recipe tests passed; the final gate includes all
+  37 new fixtures. The untracked beginner guide PDF was left untouched.
+- `make gate`: 860 passed in 193.61s, coverage 91.86%, 52 observations,
+  false alarms 0, recall 1.000, undetermined 0.000, parity 1.000, determinism
+  1.000, max_s 6.403. LK205 targeted fast: 8 observations, max_s 7.279;
+  targeted full: 288 observations, max_s 7.213. All expected verdicts.
+  Reports retained in `benchmarks/results/gate-lk205-step32-fast.json` and
+  `gate-lk205-step32-full.json`.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -694,3 +708,5 @@ existing thresholds and real controls. H8 records external CI evidence.
 | **Canonical duplicate witness** | Original train/test positions with identical complete typed row keys; the stored hash identifies the verified row. |
 | **Cross-entity dependency** | A feature for one entity changes when another entity's input values change; temporal or holdout constraints determine whether that dependency is leakage. |
 | **Directed entity pair** | A source entity whose values are perturbed and a different affected entity whose eligible feature outputs are compared. |
+| **Cross-entity coverage** | LK205 counts of possible, eligible and sampled directed pairs, plus sampled source entities and completed windows. |
+| **Source-group window** | One LK205 source entity and cutoff sharing a perturbation rerun across every eligible affected target. |

@@ -53,6 +53,7 @@ stay comparable across stages.
 
 - [30 — Cross-entity and holdout red recipes](30-lk205-red-recipes.md)
 - [31 — Cross-entity perturbation proofs](31-lk205-detector.md)
+- [32 — LK205 torture tests and documentation](32-lk205-torture-docs.md)
 
 The [Stage 2 micro-step table](../../PROGRESS.md#stage-2-micro-steps) records
 completed commits and notes. [Resume here](../../PROGRESS.md#resume-here)
