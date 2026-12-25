@@ -58,3 +58,7 @@ stay comparable across stages.
 The [Stage 2 micro-step table](../../PROGRESS.md#stage-2-micro-steps) records
 completed commits and notes. [Resume here](../../PROGRESS.md#resume-here)
 identifies the next step.
+
+## Stage 3 — release
+
+- [33 — TOML-driven CLI and strict exit codes](33-cli-config.md)

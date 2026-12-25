@@ -130,6 +130,17 @@ def test_exit_codes() -> None:
     assert AuditReport.build([_finding(Verdict.LEAK)]).exit_code(strict=True) == 1
 
 
+def test_strict_exit_code_for_out_of_scope_and_unmeasured_depth() -> None:
+    out_of_scope = AuditReport.build([_finding(Verdict.OUT_OF_SCOPE)])
+    assert out_of_scope.exit_code() == 0
+    assert out_of_scope.exit_code(strict=True) == 2
+    unmeasured = AuditReport.build([_finding(Verdict.CLEAR)], {"depth_measured": False})
+    assert unmeasured.exit_code() == 0
+    assert unmeasured.exit_code(strict=True) == 2
+    measured = AuditReport.build([_finding(Verdict.CLEAR)], {"depth_measured": True})
+    assert measured.exit_code(strict=True) == 0
+
+
 def test_text_renderer_mentions_every_verdict() -> None:
     report = AuditReport.build(
         [

@@ -192,7 +192,9 @@ class AuditReport(BaseModel):
     def exit_code(self, strict: bool = False) -> int:
         if self.overall is Verdict.LEAK:
             return 1
-        if strict and any(finding.verdict is Verdict.UNDETERMINED for finding in self.findings):
+        if strict and (
+            self.overall is not Verdict.CLEAR or self.scope.get("depth_measured") is False
+        ):
             return 2
         return 0
 

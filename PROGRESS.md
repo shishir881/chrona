@@ -3,20 +3,24 @@
 Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
-**Stage:** 2 — declared-context detectors (complete locally)
-**Micro-step:** 32 — complete
-**Branch:** `stage-2/declared-context`
-**Last gate:** step 32 (`make gate`): 860 tests, coverage 91.86%, 52 fast
+**Stage:** 3 — release (in progress)
+**Micro-step:** 33 — complete
+**Branch:** `stage-3/release`
+**Last gate:** step 33 (`make gate`): 935 tests, coverage 92.19%, 52 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 6.403. LK205 targeted fast: 8 observations, max_s
-7.279; targeted full: 288 observations, max_s 7.213. All expected verdicts.
-**Next turn:** say **next** to begin Stage 3 with micro-step 33.
+determinism 1.000, max_s 7.916. Targeted CLI/config/report tests: 93 passed;
+manual console run verified leak exit 1 and invalid option exit 3.
+**Next turn:** say **next** for micro-step 34 — report text polish and
+`report-v1` JSON Schema validation.
 
 ## Resume here
 
-Stage 2 is complete locally. Do not start Stage 3 until micro-step 33 is
-recorded in this tracker with a short plan and file list. Hosted CI
-verification remains unconfirmed (HTTP 404).
+Stage 2 was fast-forwarded into local `main` at `09ecc84`; `stage-3/release`
+was created from it. Pushing `main` and verifying hosted CI remain blocked:
+this environment has no `gh`, token, HTTPS credentials, or usable SSH key.
+Micro-step 33 is complete: `chrona run audit.toml`, TOML validation,
+backend-only data loading, strict exit codes, tests, `docs/cli.md`, and ADR-029.
+Do not start micro-step 34 in the same turn.
 
 ## Stage map
 
@@ -25,7 +29,7 @@ verification remains unconfirmed (HTTP 404).
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
 | 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204, LK101 follow-up and LK205 complete locally; hosted CI unverified | complete locally |
-| 3 | CLI, docs, release 0.1.0 | not run | not started |
+| 3 | CLI, docs, release 0.1.0 | step 33 gate green; 34–39 pending | in progress |
 
 ## Stage 1 workflow
 
@@ -104,10 +108,33 @@ existing thresholds and real controls. H8 records external CI evidence.
 | 31 | LK205 detector and core tests | done | this commit | [31](docs/learn/31-lk205-detector.md) |
 | 32 | LK205 torture fixtures, documentation and benchmark | done | this commit | [32](docs/learn/32-lk205-torture-docs.md) |
 
+## Stage 3 micro-steps
+
+Stage 3 plan: 33 CLI/config and exit codes; 34 report text polish and
+`report-v1` schema validation; 35 MkDocs Material docs site; 36 examples
+(quickstart notebook, panel demo, river case study); 37 benchmark publication;
+38 packaging 0.1.0, community docs and trusted-publishing workflow (stop before
+PyPI); 39 clean-environment wheel checks with pandas-only and polars-only.
+Each number is one micro-step and stops for review.
+
+| # | Micro-step | State | Commit | Note |
+|---|---|---|---|---|
+| 33 | TOML-driven `chrona run`, config/data contract, strict exit codes, tests and docs | done | this commit | [33](docs/learn/33-cli-config.md) |
+| 34 | Report text polish and published `report-v1` JSON Schema with validation | pending | — | — |
+| 35 | MkDocs Material docs site and API/CLI reference | pending | — | — |
+| 36 | Quickstart notebook, panel demo and river case study | pending | — | — |
+| 37 | `make bench-report` benchmark publication with commit hash | pending | — | — |
+| 38 | Version 0.1.0 packaging, community docs and trusted-publishing workflow | pending | — | — |
+| 39 | Clean-environment wheel checks (pandas-only and polars-only) | pending | — | — |
+
+Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
+`src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
+`docs/cli.md`, ADR-029, learning note 33, and this tracker.
+
 ## Outstanding release work
 
 - Confirm hosted GitHub CI clean-install and nightly jobs, plus hosted timing.
-- Verify ADR-004 strict exit handling in the CLI release stage.
+- ADR-004 strict exit handling is implemented and tested in step 33.
 - Ensure new Stage 2 recipes support full mode's regime builder and raise the
   observation minimum as the real case registry grows.
 
@@ -655,6 +682,26 @@ existing thresholds and real controls. H8 records external CI evidence.
   Reports retained in `benchmarks/results/gate-lk205-step32-fast.json` and
   `gate-lk205-step32-full.json`.
 
+### 33 — TOML-driven CLI and strict exit codes (2026-12-25)
+
+- Added `src/chrona/config.py` for strict TOML validation, relative data paths,
+  `module:attribute` import strings, split/lag tables, callable/pipeline
+  resolution, and CLI overrides. Added `src/chrona/backends/io.py` for
+  backend-isolated CSV/TSV/Parquet loading with UTC ISO time-column parsing.
+- Replaced the CLI stub with `chrona run audit.toml --format text|json
+  --strict --seed --budget` and a custom Typer group mapping Click usage errors
+  to exit 3. Extended `AuditReport.exit_code(strict=True)` so non-CLEAR reports
+  and `depth_measured=false` exit 2 while LEAK stays 1.
+- Added 23 CLI tests, 47 config/loading tests, and strict exit tests; documented
+  the schema in `docs/cli.md` and decisions in ADR-029. Local merge of Stage 2
+  into `main` fast-forwarded to `09ecc84`; `stage-3/release` was created. Push
+  and hosted CI verification remain blocked by missing GitHub credentials.
+- Targeted tests: 93 passed in 1.68s. Manual console check: leak exit=1, strict
+  JSON leak exit=1, invalid option exit=3.
+- `make gate`: 935 passed in 223.00s, coverage 92.19%, 52 observations, false
+  alarms 0, recall 1.000, undetermined 0.000, parity 1.000, determinism 1.000,
+  max_s 7.916. `GATE PASSED: lint, types, tests, benchmark`.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -710,3 +757,6 @@ existing thresholds and real controls. H8 records external CI evidence.
 | **Directed entity pair** | A source entity whose values are perturbed and a different affected entity whose eligible feature outputs are compared. |
 | **Cross-entity coverage** | LK205 counts of possible, eligible and sampled directed pairs, plus sampled source entities and completed windows. |
 | **Source-group window** | One LK205 source entity and cutoff sharing a perturbation rerun across every eligible affected target. |
+| **TOML config** | `audit.toml` for `chrona run`, mirroring `audit()` keys with config-relative data paths and import-string callables. |
+| **Import string** | `module:attribute` reference resolving a callable, fitted transformer, or pipeline factory from trusted local Python. |
+| **Strict mode** | CLI mode returning exit 2 for any non-CLEAR report or `depth_measured=false`; LEAK still exits 1. |

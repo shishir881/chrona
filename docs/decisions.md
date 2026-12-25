@@ -651,3 +651,39 @@ an ordering. Unsupported cells cannot invalidate an independent proof or
 masquerade as CLEAR. Future-time proofs cover the supplied time axis even
 when unused rows exist, while holdout proofs remain tied to the supplied
 training split.
+
+---
+
+## ADR-029 — CLI configuration, import strings and exit-code boundary
+
+**Context.** The CLI must run a complete audit without importing pandas or
+polars outside the backend layer, while TOML cannot serialize Python callables
+such as `transform_fn` or a fitted `pipeline`. Click also defaults usage errors
+to exit code 2, which conflicts with the required exit code 3 for usage errors
+and exit code 2 for strict audit outcomes.
+
+**Decision.** Use a flat TOML schema mirroring `audit()` keys; a single
+`[audit]` wrapper table is accepted when no keys are mixed at the top level.
+`data` is a path relative to the configuration file and supports CSV, TSV, and
+Parquet through a new backend-only loader. The loader selects pandas then
+polars for `backend = "auto"` (or the explicit backend) and, for text inputs,
+parses a string `time` column as UTC ISO-8601 datetimes when every value
+parses; otherwise it leaves the column unchanged for the normal out-of-scope
+report. `transform_fn` and `pipeline` are `"module:attribute"` import strings,
+resolved after adding the configuration directory to `sys.path`. A callable
+`pipeline` attribute that is not already a fitted-transformer-shaped object is
+called once as a zero-argument factory. `time_budget_s` has a `budget` alias;
+`--seed` and `--budget` override configuration values.
+
+Invalid keys, types, imports, detector codes, and file-loading failures raise a
+configuration error. A custom Typer group maps Click usage errors to exit code
+3. CLI exit codes are 0 for non-strict reports without LEAK, 1 for any LEAK, 3
+for usage/configuration errors, and in strict mode 2 for any non-CLEAR report
+or `scope.depth_measured=false` (including ADR-004's unmeasured gap case).
+LEAK takes precedence over strict exit 2.
+
+**Consequences.** Configurations execute local Python with the caller's
+privileges and must be trusted; this is not a sandbox. Callables remain
+explicit import strings instead of ambiguous inline code. The dependency rule
+stays intact because only `backends/io.py` imports pandas or polars. Strict CI
+jobs fail on UNDETERMINED, OUT_OF_SCOPE, or unmeasured look-ahead depth.

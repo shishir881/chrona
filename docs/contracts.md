@@ -73,7 +73,7 @@ class AuditReport(BaseModel):
 
     def to_json(self) -> str: ...  # canonical: sorted keys, no timestamps, stable floats
     def to_text(self) -> str: ...
-    def exit_code(self, strict: bool = False) -> int: ...  # 0 clean, 1 any LEAK, 2 UNDETERMINED if strict
+    def exit_code(self, strict: bool = False) -> int: ...  # 0 non-strict clean, 1 any LEAK, 2 non-CLEAR or depth_measured=false if strict
 ```
 
 Canonical JSON rules:
@@ -84,6 +84,9 @@ Canonical JSON rules:
   explicitly.
 - `-0.0` is normalised to `0.0`; floats use Python's shortest round-trip repr.
 - Findings are sorted by `(verdict_rank, code, title)`.
+
+The CLI configuration schema, flag overrides, and exit-code boundary are
+specified in `docs/cli.md` and ADR-029.
 
 ## Context and detector protocol
 
