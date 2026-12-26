@@ -687,3 +687,29 @@ privileges and must be trusted; this is not a sandbox. Callables remain
 explicit import strings instead of ambiguous inline code. The dependency rule
 stays intact because only `backends/io.py` imports pandas or polars. Strict CI
 jobs fail on UNDETERMINED, OUT_OF_SCOPE, or unmeasured look-ahead depth.
+
+---
+
+## ADR-030 — Published report-v1 schema and text summary
+
+**Context.** `AuditReport` was the canonical report contract, but no machine
+schema was published and benchmark reports were not validated against one. The
+text renderer listed grouped findings without a compact verdict summary.
+
+**Decision.** Publish `docs/schema/report-v1.json` as JSON Schema Draft
+2020-12 (`$id` `urn:chrona:report-v1`). Encode the top-level and finding object
+shapes, verdict and reason enums, the `LK\d{3}` code pattern, JSON-value scope
+values, and conditional rules: `LEAK` requires evidence and a null reason;
+`UNDETERMINED` and `OUT_OF_SCOPE` require a reason. Keep the schema enums
+synchronized with `Verdict` and `Reason` through contract tests. Use the
+`jsonschema` package as a development dependency so `benchmarks/run.py`
+validates every first and second determinism report against the schema; a
+schema failure becomes an observation error and fails the gate. Add a
+`summary: LEAK=n, UNDETERMINED=n, OUT_OF_SCOPE=n, CLEAR=n` line to `to_text()`
+while preserving grouped findings, one-line evidence, and scope.
+
+**Consequences.** Report shape changes now require a schema and contract-test
+update, and external tools can validate `report-v1` reports with any standard
+Draft 2020-12 validator. `jsonschema` remains outside the runtime dependency set
+used by library and CLI users. Human text keeps stable `overall:` and `scope:`
+lines while making the verdict counts immediately visible.

@@ -11,16 +11,20 @@ import sys
 import time
 import tomllib
 from dataclasses import asdict, dataclass
+from functools import cache
 from itertools import product
 from pathlib import Path
+
+from jsonschema import Draft202012Validator
 
 from benchmarks.base import REGIMES, Case, Regime
 from benchmarks.recipes import ALL_CASES
 from chrona import audit
-from chrona.report import Verdict
+from chrona.report import AuditReport, Verdict
 
 ROOT = Path(__file__).resolve().parent.parent
 GATE_CONFIG = ROOT / "benchmarks" / "gate.toml"
+REPORT_SCHEMA = ROOT / "docs" / "schema" / "report-v1.json"
 RESULTS = ROOT / "benchmarks" / "results" / "gate.json"
 FULL_SEED_OFFSETS = (0, 1, 2)
 MIN_FULL_OBSERVATIONS = 1872
@@ -50,6 +54,24 @@ def _load_thresholds() -> dict[str, float]:
     return {key: float(value) for key, value in config["thresholds"].items()}
 
 
+@cache
+def _report_validator() -> Draft202012Validator:
+    schema = json.loads(REPORT_SCHEMA.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema)
+
+
+def _validate_report(report: AuditReport) -> None:
+    errors = sorted(
+        _report_validator().iter_errors(report.model_dump(mode="json")),
+        key=lambda error: ([str(part) for part in error.absolute_path], error.message),
+    )
+    if errors:
+        first = errors[0]
+        path = ".".join(str(part) for part in first.absolute_path) or "<root>"
+        raise ValueError(f"report does not match report-v1 at {path}: {first.message}")
+
+
 def _run_case(case: Case, backend: str, seed: int, regime: Regime | None = None) -> Observation:
     started = time.perf_counter()
     try:
@@ -62,7 +84,9 @@ def _run_case(case: Case, backend: str, seed: int, regime: Regime | None = None)
         kwargs = dict(inputs.kwargs)
         kwargs.setdefault("detectors", [case.detector])
         first = audit(inputs.data, seed=seed, **kwargs)
+        _validate_report(first)
         second = audit(inputs.data, seed=seed, **kwargs)
+        _validate_report(second)
         determinism = first.to_json() == second.to_json()
         verdict = first.overall.value
         error = None

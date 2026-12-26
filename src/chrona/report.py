@@ -145,18 +145,24 @@ class AuditReport(BaseModel):
         )
 
     def to_text(self) -> str:
-        lines = [
-            "Chrona audit report",
-            f"schema: {self.schema_version}   chrona: {self.chrona_version}",
-            f"overall: {self.overall.value}",
-            "",
-        ]
-        for verdict in (
+        verdicts = (
             Verdict.LEAK,
             Verdict.UNDETERMINED,
             Verdict.OUT_OF_SCOPE,
             Verdict.CLEAR,
-        ):
+        )
+        counts = {
+            verdict: sum(finding.verdict is verdict for finding in self.findings)
+            for verdict in verdicts
+        }
+        lines = [
+            "Chrona audit report",
+            f"schema: {self.schema_version}   chrona: {self.chrona_version}",
+            f"overall: {self.overall.value}",
+            "summary: " + ", ".join(f"{verdict.value}={counts[verdict]}" for verdict in verdicts),
+            "",
+        ]
+        for verdict in verdicts:
             group = [finding for finding in self.findings if finding.verdict is verdict]
             lines.append(f"{verdict.value} ({len(group)})")
             for finding in group:

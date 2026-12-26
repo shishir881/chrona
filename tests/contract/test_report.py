@@ -153,7 +153,34 @@ def test_text_renderer_mentions_every_verdict() -> None:
     text = report.to_text()
     for verdict in Verdict:
         assert verdict.value in text
+    assert "summary: LEAK=1, UNDETERMINED=1, OUT_OF_SCOPE=1, CLEAR=1" in text
     assert "scope:" in text
+
+
+def test_text_renderer_keeps_evidence_and_scope_on_single_lines() -> None:
+    report = AuditReport.build(
+        [
+            Finding(
+                code="LK101",
+                verdict=Verdict.LEAK,
+                title="leak",
+                evidence=Evidence(
+                    kind="perturbation",
+                    details={"message": "line one\nline two", "nested": {"a": 1}},
+                    seed=3,
+                ),
+            )
+        ],
+        {"backend": "pandas", "nested": {"a": [1, 2]}},
+    )
+    lines = report.to_text().splitlines()
+    evidence_lines = [line for line in lines if "evidence[" in line]
+    scope_lines = [line for line in lines if line.startswith("scope:")]
+    assert evidence_lines == [
+        '    evidence[perturbation]: {"message":"line one\\nline two","nested":{"a":1}}'
+    ]
+    assert scope_lines == ['scope: {"backend":"pandas","nested":{"a":[1,2]}}']
+    assert "summary: LEAK=1, UNDETERMINED=0, OUT_OF_SCOPE=0, CLEAR=0" in lines
 
 
 def test_chrona_version_is_embedded() -> None:

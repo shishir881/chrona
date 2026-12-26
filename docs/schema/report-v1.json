@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:chrona:report-v1",
+  "title": "Chrona audit report v1",
+  "description": "Canonical machine-readable report emitted by AuditReport.to_json().",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "chrona_version",
+    "findings",
+    "overall",
+    "schema_version",
+    "scope"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "chrona_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "overall": {
+      "$ref": "#/$defs/verdict"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/jsonValue"
+      }
+    }
+  },
+  "$defs": {
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "LEAK",
+        "CLEAR",
+        "UNDETERMINED",
+        "OUT_OF_SCOPE"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "nondeterministic_code",
+        "code_crashed",
+        "code_timeout",
+        "rows_not_alignable",
+        "no_time_column",
+        "no_entity_column",
+        "goal_not_given",
+        "lag_unresolvable",
+        "depth_incomplete",
+        "fit_subset_unknown",
+        "unhashable_column",
+        "ties_unorderable",
+        "backend_unsupported",
+        "split_not_given",
+        "no_transform_fn",
+        "no_pipeline",
+        "pipeline_unsupported",
+        "target_missing",
+        "time_not_orderable",
+        "horizon_invalid",
+        "split_invalid",
+        "invalid_row_semantics",
+        "empty_frame",
+        "missing_context",
+        "internal_error",
+        "not_applicable"
+      ]
+    },
+    "jsonValue": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/jsonValue"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/jsonValue"
+          }
+        }
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "details",
+        "kind",
+        "seed"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/jsonValue"
+          }
+        },
+        "seed": {
+          "type": "integer"
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "columns",
+        "evidence",
+        "fix",
+        "message",
+        "reason",
+        "title",
+        "verdict"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^LK\\d{3}$"
+        },
+        "verdict": {
+          "$ref": "#/$defs/verdict"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/reason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/evidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fix": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "UNDETERMINED"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "$ref": "#/$defs/reason"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "OUT_OF_SCOPE"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "$ref": "#/$defs/reason"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "LEAK"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "type": "null"
+              },
+              "evidence": {
+                "$ref": "#/$defs/evidence"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

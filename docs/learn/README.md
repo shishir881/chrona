@@ -62,3 +62,4 @@ identifies the next step.
 ## Stage 3 — release
 
 - [33 — TOML-driven CLI and strict exit codes](33-cli-config.md)
+- [34 — Published report schema and text summary](34-report-schema.md)

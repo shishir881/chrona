@@ -4,23 +4,23 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release (in progress)
-**Micro-step:** 33 — complete
+**Micro-step:** 34 — complete
 **Branch:** `stage-3/release`
-**Last gate:** step 33 (`make gate`): 935 tests, coverage 92.19%, 52 fast
+**Last gate:** step 34 (`make gate`): 957 tests, coverage 92.19%, 52 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 7.916. Targeted CLI/config/report tests: 93 passed;
-manual console run verified leak exit 1 and invalid option exit 3.
-**Next turn:** say **next** for micro-step 34 — report text polish and
-`report-v1` JSON Schema validation.
+determinism 1.000, max_s 7.014. Targeted report/schema/harness/CLI tests: 67
+passed. Every benchmark report validated against `report-v1` on both runs.
+**Next turn:** say **next** for micro-step 35 — MkDocs Material docs site and
+API/CLI reference.
 
 ## Resume here
 
 Stage 2 was fast-forwarded into local `main` at `09ecc84`; `stage-3/release`
 was created from it. Pushing `main` and verifying hosted CI remain blocked:
 this environment has no `gh`, token, HTTPS credentials, or usable SSH key.
-Micro-step 33 is complete: `chrona run audit.toml`, TOML validation,
-backend-only data loading, strict exit codes, tests, `docs/cli.md`, and ADR-029.
-Do not start micro-step 34 in the same turn.
+Micro-step 34 is complete: published `docs/schema/report-v1.json`, benchmark
+schema validation, text summary line, contract tests, and ADR-030.
+Do not start micro-step 35 in the same turn.
 
 ## Stage map
 
@@ -29,7 +29,7 @@ Do not start micro-step 34 in the same turn.
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
 | 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204, LK101 follow-up and LK205 complete locally; hosted CI unverified | complete locally |
-| 3 | CLI, docs, release 0.1.0 | step 33 gate green; 34–39 pending | in progress |
+| 3 | CLI, docs, release 0.1.0 | steps 33–34 gate green; 35–39 pending | in progress |
 
 ## Stage 1 workflow
 
@@ -120,7 +120,7 @@ Each number is one micro-step and stops for review.
 | # | Micro-step | State | Commit | Note |
 |---|---|---|---|---|
 | 33 | TOML-driven `chrona run`, config/data contract, strict exit codes, tests and docs | done | this commit | [33](docs/learn/33-cli-config.md) |
-| 34 | Report text polish and published `report-v1` JSON Schema with validation | pending | — | — |
+| 34 | Report text polish and published `report-v1` JSON Schema with validation | done | this commit | [34](docs/learn/34-report-schema.md) |
 | 35 | MkDocs Material docs site and API/CLI reference | pending | — | — |
 | 36 | Quickstart notebook, panel demo and river case study | pending | — | — |
 | 37 | `make bench-report` benchmark publication with commit hash | pending | — | — |
@@ -130,6 +130,10 @@ Each number is one micro-step and stops for review.
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
 `docs/cli.md`, ADR-029, learning note 33, and this tracker.
+Step 34 files: `docs/schema/report-v1.json`, `docs/schema/README.md`,
+`src/chrona/report.py`, `benchmarks/run.py`, `pyproject.toml`, `uv.lock`,
+report/schema/harness tests, `docs/contracts.md`, `docs/cli.md`, ADR-030,
+learning note 34, and this tracker.
 
 ## Outstanding release work
 
@@ -702,6 +706,25 @@ Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
   alarms 0, recall 1.000, undetermined 0.000, parity 1.000, determinism 1.000,
   max_s 7.916. `GATE PASSED: lint, types, tests, benchmark`.
 
+### 34 — Published report schema and text summary (2026-12-26)
+
+- Published `docs/schema/report-v1.json` as JSON Schema Draft 2020-12 with
+  report/finding/evidence/JSON-value definitions, verdict and reason enums,
+  code pattern, and conditional `LEAK`/`UNDETERMINED`/`OUT_OF_SCOPE` rules.
+- Added `summary: LEAK=n, UNDETERMINED=n, OUT_OF_SCOPE=n, CLEAR=n` to
+  `AuditReport.to_text()` while keeping grouped findings, one-line evidence,
+  and one-line scope.
+- Added `jsonschema` as a development dependency. `benchmarks/run.py` now
+  validates both determinism reports per case; schema failures become
+  observation errors and fail the benchmark gate.
+- Added schema contract tests for enum sync, valid rich/empty reports, and 16
+  invalid-report mutations, plus benchmark-harness validation tests. Updated
+  `docs/schema/README.md`, `docs/contracts.md`, `docs/cli.md`, and ADR-030.
+- Targeted tests: 67 passed in 4.17s.
+- `make gate`: 957 passed in 174.68s, coverage 92.19%, 52 observations, false
+  alarms 0, recall 1.000, undetermined 0.000, parity 1.000, determinism 1.000,
+  max_s 7.014. `GATE PASSED: lint, types, tests, benchmark`.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -760,3 +783,5 @@ Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 | **TOML config** | `audit.toml` for `chrona run`, mirroring `audit()` keys with config-relative data paths and import-string callables. |
 | **Import string** | `module:attribute` reference resolving a callable, fitted transformer, or pipeline factory from trusted local Python. |
 | **Strict mode** | CLI mode returning exit 2 for any non-CLEAR report or `depth_measured=false`; LEAK still exits 1. |
+| **report-v1 schema** | Published Draft 2020-12 JSON Schema in `docs/schema/report-v1.json`; benchmark reports are validated against it. |
+| **Summary line** | Text report line with verdict counts in rank order, added above grouped findings. |

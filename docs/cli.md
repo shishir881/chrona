@@ -94,7 +94,9 @@ not a sandbox (ADR-029).
 | `--seed INTEGER` | Override the config `seed` |
 | `--budget SECONDS` | Override the config `time_budget_s`/`budget`; must be positive and finite |
 
-Reports go to stdout. Errors go to stderr and never print a partial report.
+The text format prints the overall verdict and a verdict-count `summary:` line,
+then grouped findings with one-line evidence and a one-line scope. Reports go to
+stdout. Errors go to stderr and never print a partial report.
 
 ## Exit codes
 

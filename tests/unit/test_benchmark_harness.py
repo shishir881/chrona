@@ -118,6 +118,68 @@ def test_parity_detects_a_disagreement_in_an_individual_regime() -> None:
     assert _metrics(observations)["parity"] == 0.5
 
 
+def test_run_case_validates_both_audit_reports(monkeypatch) -> None:
+    from benchmarks import run
+
+    reports = []
+    real_validate = run._validate_report
+
+    def spy(report):
+        real_validate(report)
+        reports.append(report)
+
+    monkeypatch.setattr(run, "_validate_report", spy)
+    data = np.column_stack([np.arange(6, dtype=float)] * 3)
+    case = Case(
+        id="schema-validated",
+        detector="LK201",
+        kind="control",
+        expected=Verdict.CLEAR,
+        build=lambda seed, backend: CaseInputs(
+            data=data,
+            kwargs={
+                "target": "c2",
+                "time": "c0",
+                "split": (range(3), range(3, 6)),
+            },
+        ),
+    )
+    observation = run._run_case(case, "numpy", seed=0)
+    assert observation.verdict == Verdict.CLEAR.value
+    assert observation.error is None
+    assert len(reports) == 2
+
+
+def test_run_case_rejects_a_schema_invalid_report(monkeypatch) -> None:
+    from benchmarks import run
+
+    class InvalidReport:
+        overall = Verdict.CLEAR
+
+        def model_dump(self, *, mode: str = "python"):
+            return {"schema_version": "1", "overall": "CLEAR", "findings": [], "scope": {}}
+
+        def to_json(self) -> str:
+            return "{}"
+
+    monkeypatch.setattr(run, "audit", lambda *args, **kwargs: InvalidReport())
+    case = Case(
+        id="invalid-report",
+        detector="LK201",
+        kind="control",
+        expected=Verdict.CLEAR,
+        build=lambda seed, backend: CaseInputs(
+            data=np.zeros((3, 3)),
+            kwargs={"target": "c2", "time": "c0"},
+        ),
+    )
+    observation = run._run_case(case, "numpy", seed=0)
+    assert observation.verdict == Verdict.UNDETERMINED.value
+    assert observation.error is not None
+    assert "report-v1" in observation.error
+    assert not observation.deterministic
+
+
 def test_grouped_rolling_recipe_values_match_each_entity_on_both_backends() -> None:
     import narwhals as nw
     from benchmarks.base import Regime, synth_frame

@@ -76,6 +76,12 @@ class AuditReport(BaseModel):
     def exit_code(self, strict: bool = False) -> int: ...  # 0 non-strict clean, 1 any LEAK, 2 non-CLEAR or depth_measured=false if strict
 ```
 
+The published Draft 2020-12 JSON Schema for `to_json()` output is
+`docs/schema/report-v1.json`; every benchmark report is validated against it.
+`to_text()` prints the header, overall verdict, a `summary:` line of verdict
+counts, grouped findings in verdict order, compact one-line evidence, and a
+compact sorted scope line.
+
 Canonical JSON rules:
 
 - UTF-8, `ensure_ascii=False`, separators `(",", ":")`, keys sorted.
