@@ -7,11 +7,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
+import subprocess
 import sys
 import time
 import tomllib
 from dataclasses import asdict, dataclass
 from functools import cache
+from importlib.metadata import PackageNotFoundError, version
 from itertools import product
 from pathlib import Path
 
@@ -46,6 +49,7 @@ class Observation:
     horizon: int | None = None
     freq: str | None = None
     panel: str | None = None
+    determinism_mismatch: dict[str, str] | None = None
 
 
 def _load_thresholds() -> dict[str, float]:
@@ -74,6 +78,7 @@ def _validate_report(report: AuditReport) -> None:
 
 def _run_case(case: Case, backend: str, seed: int, regime: Regime | None = None) -> Observation:
     started = time.perf_counter()
+    mismatch = None
     try:
         if regime is None:
             inputs = case.build(seed, backend)
@@ -87,7 +92,10 @@ def _run_case(case: Case, backend: str, seed: int, regime: Regime | None = None)
         _validate_report(first)
         second = audit(inputs.data, seed=seed, **kwargs)
         _validate_report(second)
-        determinism = first.to_json() == second.to_json()
+        first_json, second_json = first.to_json(), second.to_json()
+        determinism = first_json == second_json
+        if not determinism:
+            mismatch = {"first": first_json, "second": second_json}
         verdict = first.overall.value
         error = None
     except Exception as exc:
@@ -110,6 +118,7 @@ def _run_case(case: Case, backend: str, seed: int, regime: Regime | None = None)
         horizon=regime.horizon if regime is not None else None,
         freq=regime.freq if regime is not None else None,
         panel=regime.panel if regime is not None else None,
+        determinism_mismatch=mismatch,
     )
 
 
@@ -173,37 +182,104 @@ def _check(metrics: dict[str, float], thresholds: dict[str, float]) -> list[str]
     return failures
 
 
-def _markdown(observations: list[Observation], metrics: dict[str, float]) -> str:
+def _git_provenance() -> dict[str, str | bool]:
+    """Record the revision and worktree state before running the grid."""
+    commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    status = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    installed = {}
+    for package in ("pandas", "polars"):
+        try:
+            installed[package] = version(package)
+        except PackageNotFoundError:
+            installed[package] = "not installed"
+    return {
+        "commit": commit,
+        "working_tree_dirty": bool(status.strip()),
+        "python": platform.python_version(),
+        "platform": f"{platform.system()} {platform.machine()}",
+        **installed,
+    }
+
+
+def _markdown(
+    observations: list[Observation],
+    metrics: dict[str, float],
+    *,
+    per_detector: dict[str, dict[str, float]],
+    thresholds: dict[str, float],
+    failures: list[str],
+    provenance: dict[str, str | bool],
+    mode: str,
+    minimum: int,
+    targeted: bool,
+) -> str:
     lines = [
-        "# Chrona gate report",
+        "# Chrona benchmark report",
         "",
-        "| case | detector | kind | backend | horizon | frequency | panel | seed | "
-        "expected | verdict | seconds | deterministic |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        f"- Audited commit: `{provenance['commit']}`",
+        f"- Working tree dirty at start: {provenance['working_tree_dirty']}",
+        f"- Mode: {mode}; targeted run: {targeted}",
+        f"- Environment: Python {provenance['python']}, {provenance['platform']}, "
+        f"pandas {provenance['pandas']}, polars {provenance['polars']}",
+        f"- Gate: **{'FAILED' if failures else 'PASSED'}**",
+        "",
+        "Each observation runs the named detector twice, validates both reports against "
+        "[report-v1](schema/README.md), and compares canonical JSON. Case time includes "
+        "both audits and schema validation. Local benchmark results depend on the environment.",
+        "",
+        "## Gate metrics",
+        "",
+        "| Metric | Observed | Required |",
+        "|---|---:|---:|",
+        f"| Observations | {len(observations)} | ≥ {minimum} |",
+        f"| False alarms | {metrics['false_alarms']:.0f} | ≤ {thresholds['false_alarms']:.0f} |",
+        f"| Leak recall | {metrics['recall']:.3f} | ≥ {thresholds['recall']:.3f} |",
+        f"| Undetermined rate | {metrics['undetermined_rate']:.3f} | "
+        f"≤ {thresholds['undetermined_rate']:.3f} |",
+        f"| Backend parity | {metrics['parity']:.3f} | ≥ {thresholds['parity']:.3f} |",
+        f"| Determinism | {metrics['determinism']:.3f} | ≥ {thresholds['determinism']:.3f} |",
+        f"| Maximum case time | {metrics['max_seconds']:.3f} s | "
+        f"≤ {thresholds['max_seconds']:.3f} s |",
+        "",
+        f"Controls without CLEAR: {metrics['control_mismatches']:.0f}. "
+        f"Observation errors: {sum(obs.error is not None for obs in observations)}.",
+        "",
+        "## Per-detector results",
+        "",
+        "| Detector | Observations | False alarms | Recall | Undetermined | "
+        "Parity | Determinism | Max seconds |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
+    for code, values in per_detector.items():
+        lines.append(
+            f"| {code} | {values['observation_count']:.0f} | {values['false_alarms']:.0f} | "
+            f"{values['recall']:.3f} | {values['undetermined_rate']:.3f} | "
+            f"{values['parity']:.3f} | {values['determinism']:.3f} | "
+            f"{values['max_seconds']:.3f} |"
+        )
+    if failures:
+        lines.extend(["", "## Gate failures", "", *[f"- {failure}" for failure in failures]])
+    lines.extend(
+        [
+            "",
+            "## Individual observations",
+            "",
+            "| case | detector | kind | backend | horizon | frequency | panel | seed | "
+            "expected | verdict | seconds | deterministic |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|",
+        ]
+    )
     for obs in observations:
         lines.append(
             f"| {obs.case_id} | {obs.detector} | {obs.kind} | {obs.backend} | "
             f"{obs.horizon or '—'} | {obs.freq or '—'} | {obs.panel or '—'} | {obs.seed} | "
             f"{obs.expected} | {obs.verdict} | {obs.seconds:.3f} | {obs.deterministic} |"
         )
-    lines.extend(
-        [
-            "",
-            "## Metrics",
-            "",
-            f"- observations: {metrics['observation_count']:.0f}",
-            f"- false alarms: {metrics['false_alarms']:.0f}",
-            f"- controls without CLEAR: {metrics['control_mismatches']:.0f}",
-            f"- recall: {metrics['recall']:.3f}",
-            f"- undetermined rate: {metrics['undetermined_rate']:.3f}",
-            f"- backend parity: {metrics['parity']:.3f}",
-            f"- determinism: {metrics['determinism']:.3f}",
-            f"- max case time: {metrics['max_seconds']:.3f}s",
-            "",
-        ]
-    )
-    return "\n".join(lines)
+    return "\n".join([*lines, ""])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -214,6 +290,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--filter", default=None, help="substring match on case id")
     parser.add_argument("--report", type=Path, default=None, help="write markdown here")
     args = parser.parse_args(argv)
+
+    provenance = None
+    if args.report is not None:
+        try:
+            provenance = _git_provenance()
+        except (OSError, subprocess.CalledProcessError) as exc:
+            print(f"cannot record report provenance: {exc}", file=sys.stderr)
+            return 2
 
     cases = [case for case in ALL_CASES if args.filter is None or args.filter in case.id]
     if not cases:
@@ -294,6 +378,7 @@ def main(argv: list[str] | None = None) -> int:
                 "observations": [asdict(obs) for obs in observations],
                 "mode": args.mode,
                 "seed": args.seed,
+                "provenance": provenance,
             },
             indent=2,
             sort_keys=True,
@@ -303,7 +388,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.report is not None:
         args.report.parent.mkdir(parents=True, exist_ok=True)
-        args.report.write_text(_markdown(observations, metrics), encoding="utf-8")
+        assert provenance is not None
+        args.report.write_text(
+            _markdown(
+                observations,
+                metrics,
+                per_detector=per_detector,
+                thresholds=thresholds,
+                failures=failures,
+                provenance=provenance,
+                mode=args.mode,
+                minimum=minimum,
+                targeted=targeted,
+            ),
+            encoding="utf-8",
+        )
 
     if failures:
         print("\nGATE FAILED:", file=sys.stderr)

@@ -93,10 +93,26 @@ def test_full_grid_has_all_regimes_seeds_and_backends(monkeypatch, tmp_path) -> 
 
     monkeypatch.setattr(run, "_run_case", observe)
     monkeypatch.setattr(run, "RESULTS", tmp_path / "gate.json")
-    assert run.main(["--mode", "full"]) == 0
+    provenance = {
+        "commit": "a" * 40,
+        "working_tree_dirty": False,
+        "python": "3.12.0",
+        "platform": "Linux x86_64",
+        "pandas": "2.2.0",
+        "polars": "1.0.0",
+    }
+    monkeypatch.setattr(run, "_git_provenance", lambda: provenance)
+    report_path = tmp_path / "benchmark.md"
+    assert run.main(["--mode", "full", "--report", str(report_path)]) == 0
     result = json.loads(run.RESULTS.read_text())
     expected_count = len(run.ALL_CASES) * 3 * 2 * 2 * 2 * 3
     assert result["observation_count"] == expected_count
+    assert result["provenance"] == provenance
+    report = report_path.read_text()
+    assert f"Audited commit: `{provenance['commit']}`" in report
+    assert "Gate: **PASSED**" in report
+    assert f"| Observations | {expected_count} | ≥ {run.MIN_FULL_OBSERVATIONS} |" in report
+    assert sum(line.startswith("| lk") for line in report.splitlines()) == expected_count
     assert result["minimum_observations"] == max(run.MIN_FULL_OBSERVATIONS, expected_count)
     distinct = {
         (obs["case_id"], obs["backend"], obs["horizon"], obs["freq"], obs["panel"], obs["seed"])
@@ -104,7 +120,11 @@ def test_full_grid_has_all_regimes_seeds_and_backends(monkeypatch, tmp_path) -> 
     }
     assert len(distinct) == expected_count
     monkeypatch.setattr(run, "ALL_CASES", run.ALL_CASES[:1])
-    assert run.main(["--mode", "full"]) == 1
+    assert run.main(["--mode", "full", "--report", str(report_path)]) == 1
+    failed_report = report_path.read_text()
+    assert "Gate: **FAILED**" in failed_report
+    assert "## Gate failures" in failed_report
+    assert "observation count" in failed_report
 
 
 def test_parity_detects_a_disagreement_in_an_individual_regime() -> None:
@@ -200,3 +220,36 @@ def test_grouped_rolling_recipe_values_match_each_entity_on_both_backends() -> N
                     window = values[start:stop]
                     expected.append(sum(window) / len(window))
                 assert actual == expected
+
+
+def test_nondeterministic_observation_retains_both_report_payloads(monkeypatch) -> None:
+    from benchmarks import run
+
+    from chrona.report import AuditReport, Finding
+
+    reports = [
+        AuditReport.build(
+            [Finding(code="LK201", verdict=Verdict.CLEAR, title="checked")],
+            {"seed": seed},
+        )
+        for seed in (0, 1)
+    ]
+    pending = iter(reports)
+    monkeypatch.setattr(run, "audit", lambda *args, **kwargs: next(pending))
+    case = Case(
+        id="report-mismatch",
+        detector="LK201",
+        kind="control",
+        expected=Verdict.CLEAR,
+        build=lambda seed, backend: CaseInputs(
+            data=np.zeros((3, 3)),
+            kwargs={"target": "c2", "time": "c0"},
+        ),
+    )
+    observation = run._run_case(case, "numpy", seed=0)
+    assert observation.verdict == "CLEAR"
+    assert not observation.deterministic
+    assert observation.determinism_mismatch == {
+        "first": reports[0].to_json(),
+        "second": reports[1].to_json(),
+    }

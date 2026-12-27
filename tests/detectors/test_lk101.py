@@ -439,3 +439,24 @@ def test_ineffective_depth_probe_preserves_original_witness(
     assert finding.evidence is not None
     assert "ineffective alterations" in finding.evidence.details["depth_error"]
     assert report.scope["depth_measured"] is False
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_depth_probe_plan_does_not_depend_on_measured_worker_duration(
+    backend: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = _frame(backend)
+    original = lk101_module.run_deterministic
+
+    def duration_override(duration: float) -> Any:
+        def run(*args: Any, **kwargs: Any) -> Any:
+            return replace(original(*args, **kwargs), duration_s=duration)
+
+        return run
+
+    monkeypatch.setattr(lk101_module, "run_deterministic", duration_override(0.01))
+    fast = _audit(data, lead_shift)
+    monkeypatch.setattr(lk101_module, "run_deterministic", duration_override(40.0))
+    slow = _audit(data, lead_shift)
+    assert fast.overall is slow.overall is Verdict.LEAK
+    assert fast.to_json() == slow.to_json()

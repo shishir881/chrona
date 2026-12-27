@@ -4,24 +4,31 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release (in progress)
-**Micro-step:** 36 — complete
+**Micro-step:** 37 — full-grid determinism follow-up in progress
 **Branch:** `stage-3/release`
 **Last gate:** step 36 (`make gate`): 957 tests, coverage 92.19%, 52 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
 determinism 1.000, max_s 3.428. Notebook cells, panel demo, and synthetic
 and real-data river case studies verified on both backends.
-**Next turn:** say **next** for micro-step 37 — full benchmark publication.
+**Current full run:** 1872 observations at `9c2fb59`. All verdicts expected,
+zero false alarms, recall 1.000, undetermined 0.000, parity 1.000, max_s
+25.944. One nondeterministic LK101 observation (polars, h=7, daily, ten
+entities, seed=0, shift-negative-one leak) failed the 1.000 threshold.
+Initial failed report preserved in
+`benchmarks/results/gate-step37-full-initial-failed.json`.
 
 ## Resume here
 
-Execute micro-step 37 only: run `make bench-report` over the full 1872
-observation grid and publish `docs/benchmark.md` with the audited commit
-hash, gate metrics and actual case results. Check report schema validation,
-pandas/polars parity, determinism and the performance cap. Link the
-benchmark report from the documentation site, run `make gate`, write the
-learning note, update the tracker, commit and stop. Stage 2 is merged
+Micro-step 37 full benchmark publication exposed one nonidentical repeated
+LK101 report. Twelve immediate reruns agreed; the first run did not retain
+the two JSON payloads. A separately reproduced timing-dependent depth
+planning defect is corrected in ADR-031. The harness now retains both JSON
+payloads on mismatch. Verify the corrected case, commit the correction and
+report generator to establish an exact audited revision, then rerun full
+publication. Complete the dedicated runtime cap and project
+gate; retain the initial failed result and never change thresholds. Write
+the learning note, update the tracker, commit and stop. Stage 2 is merged
 into local `main` at `09ecc84`; hosted CI remains unconfirmed.
-Stage 3 steps 33–36 are complete.
 
 ## Stage map
 
@@ -124,7 +131,7 @@ Each number is one micro-step and stops for review.
 | 34 | Report text polish and published `report-v1` JSON Schema with validation | done | daf831a | [34](docs/learn/34-report-schema.md) |
 | 35 | MkDocs Material docs site and API/CLI reference | done | 0670aa0 | [35](docs/learn/35-docs-site.md) |
 | 36 | Quickstart notebook, panel demo and river case study | done | this commit | [36](docs/learn/36-examples.md) |
-| 37 | `make bench-report` benchmark publication with commit hash | pending | — | — |
+| 37 | Full benchmark publication and discovered LK101 determinism regression | in progress | — | — |
 | 38 | Version 0.1.0 packaging, community docs and trusted-publishing workflow | pending | — | — |
 | 39 | Clean-environment wheel checks (pandas-only and polars-only) | pending | — | — |
 
@@ -770,6 +777,25 @@ learning note 36 and this tracker.
 - `make gate`: 957 passed in 102.58 s, coverage 92.19%, 52 observations,
   false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
   determinism 1.000, max_s 3.428. Strict docs build passed.
+
+### 37 — Initial full benchmark and determinism follow-up (2026-12-27)
+
+- Initial full grid at `9c2fb59`: 1872 observations, all expected verdicts,
+  false alarms 0, recall 1.000, undetermined 0.000, parity 1.000, max_s
+  25.944. Gate failed determinism 0.9994658 because one daily ten-entity
+  Polars LK101 lead-shift observation (horizon 7, seed 0) differed on
+  repetition. The original JSON result is retained locally.
+- Twelve immediate reruns of the identified case were identical. Because
+  the initial runner did not retain the differing payloads, the original
+  discrepancy's exact cause remains unconfirmed.
+- Two regression cases reproduced a timing-dependent depth plan when
+  the reported baseline worker duration alone was changed. ADR-031
+  replaces the runtime-derived probe count with a deterministic bound;
+  actual deadline handling remains. The harness retains both JSON payloads
+  on mismatch. 75 targeted detector/depth/integration/harness tests passed
+  after correction; the mismatch-payload test passed independently.
+- This intra-step correction is committed before the full rerun to ensure
+  benchmark provenance names the exact audited code revision.
 
 ## Glossary
 

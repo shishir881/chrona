@@ -713,3 +713,28 @@ update, and external tools can validate `report-v1` reports with any standard
 Draft 2020-12 validator. `jsonschema` remains outside the runtime dependency set
 used by library and CLI users. Human text keeps stable `overall:` and `scope:`
 lines while making the verdict counts immediately visible.
+
+---
+
+## ADR-031 — Deterministic LK101 depth planning and benchmark mismatch evidence
+
+**Context.** The step 37 full grid returned all expected verdicts but one
+Polars LK101 observation failed byte-identical JSON. The original runner
+recorded only the mismatch flag, so the differing fields were unavailable.
+Twelve immediate reruns of that case agreed. A separate regression showed
+that changing only the reported baseline worker duration changed the depth
+probe count and sampled flag on both backends.
+
+**Decision.** Plan exponential bracketing and binary refinement with a
+deterministic upper bound of twice the maximum shift's bit length plus one.
+Continue to enforce the actual worker deadline and preserve the existing
+incomplete-depth behavior when execution fails. Record both canonical JSON
+payloads when benchmark repetition differs. Capture benchmark Git revision
+and dirty-worktree state before execution.
+
+**Consequences.** Successful depth searches are independent of incidental
+worker startup duration. A future determinism failure retains the exact
+report pair for diagnosis. The original failed grid remains recorded;
+the timing regression is a verified defect, although the original mismatch
+cannot be attributed conclusively from its missing payloads. Gate
+thresholds are unchanged.

@@ -216,7 +216,6 @@ def _measure_lookahead_depth(
     mode: AlterMode,
     seed: int,
     future_times: tuple[Any, ...],
-    per_probe_s: float,
 ) -> tuple[DepthResult | None, str | None]:
     if not future_times:
         return DepthResult(depth=0, sampled=False, probes=0), None
@@ -224,8 +223,11 @@ def _measure_lookahead_depth(
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         return DepthResult(depth=0, sampled=True, probes=0), None
-    max_probes = max(0, int(remaining / max(per_probe_s, 1e-6)))
     max_depth = len(future_times) + 1
+    # Exponential bracketing and binary refinement need at most this
+    # many probes. The schedule depends only on the data; worker startup
+    # duration must never change the evidence of a completed search.
+    max_probes = 2 * max_depth.bit_length() + 1
     transform_fn = ctx.transform_fn
     assert transform_fn is not None  # guarded by _precheck()
 
@@ -512,10 +514,6 @@ class LookaheadDetector:
             depth_result: DepthResult | None = None
             depth_error = future_error
             if future_error is None:
-                per_probe_s = max(
-                    original_run.duration_s,
-                    1e-6,
-                )
                 depth_result, depth_error = _measure_lookahead_depth(
                     ctx,
                     deadline=deadline,
@@ -528,7 +526,6 @@ class LookaheadDetector:
                     mode=trial.mode,
                     seed=trial.seed,
                     future_times=future_times,
-                    per_probe_s=per_probe_s,
                 )
             details: dict[str, JsonValue] = {
                 "scope": "global" if ctx.entity is None else "entity",
