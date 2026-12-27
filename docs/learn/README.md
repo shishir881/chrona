@@ -87,3 +87,4 @@ The repository root's `PROGRESS.md` records completed commits and the next step.
 - [33 — TOML-driven CLI and strict exit codes](33-cli-config.md)
 - [34 — Published report schema and text summary](34-report-schema.md)
 - [35 — MkDocs Material documentation site](35-docs-site.md)
+- [36 — Executable examples and river case study](36-examples.md)

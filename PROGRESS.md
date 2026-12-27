@@ -4,23 +4,24 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release (in progress)
-**Micro-step:** 35 — complete
+**Micro-step:** 36 — complete
 **Branch:** `stage-3/release`
-**Last gate:** step 35 (`make gate`): 957 tests, coverage 92.19%, 52 fast
+**Last gate:** step 36 (`make gate`): 957 tests, coverage 92.19%, 52 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 6.740. Strict documentation build and all four
-Python/CLI quickstart variants passed.
-**Next turn:** say **next** for micro-step 36 — examples.
+determinism 1.000, max_s 3.428. Notebook cells, panel demo, and synthetic
+and real-data river case studies verified on both backends.
+**Next turn:** say **next** for micro-step 37 — full benchmark publication.
 
 ## Resume here
 
-Execute micro-step 36 only: add the quickstart notebook, panel demonstration
-and river case study (synthetic data if private inputs are unavailable).
-Run the examples, verify both backends where applicable, run `make gate`,
-write the learning note, update the tracker, commit and stop. Stage 2 is
-merged into local `main` at `09ecc84`. Pushing main and hosted CI
-verification remain unconfirmed due to missing credentials. Stage 3
-steps 33–35 are complete.
+Execute micro-step 37 only: run `make bench-report` over the full 1872
+observation grid and publish `docs/benchmark.md` with the audited commit
+hash, gate metrics and actual case results. Check report schema validation,
+pandas/polars parity, determinism and the performance cap. Link the
+benchmark report from the documentation site, run `make gate`, write the
+learning note, update the tracker, commit and stop. Stage 2 is merged
+into local `main` at `09ecc84`; hosted CI remains unconfirmed.
+Stage 3 steps 33–36 are complete.
 
 ## Stage map
 
@@ -29,7 +30,7 @@ steps 33–35 are complete.
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
 | 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204, LK101 follow-up and LK205 complete locally; hosted CI unverified | complete locally |
-| 3 | CLI, docs, release 0.1.0 | steps 33–35 gate green; 36–39 pending | in progress |
+| 3 | CLI, docs, release 0.1.0 | steps 33–36 gate green; 37–39 pending | in progress |
 
 ## Stage 1 workflow
 
@@ -121,8 +122,8 @@ Each number is one micro-step and stops for review.
 |---|---|---|---|---|
 | 33 | TOML-driven `chrona run`, config/data contract, strict exit codes, tests and docs | done | 6ede6ca | [33](docs/learn/33-cli-config.md) |
 | 34 | Report text polish and published `report-v1` JSON Schema with validation | done | daf831a | [34](docs/learn/34-report-schema.md) |
-| 35 | MkDocs Material docs site and API/CLI reference | done | this commit | [35](docs/learn/35-docs-site.md) |
-| 36 | Quickstart notebook, panel demo and river case study | pending | — | — |
+| 35 | MkDocs Material docs site and API/CLI reference | done | 0670aa0 | [35](docs/learn/35-docs-site.md) |
+| 36 | Quickstart notebook, panel demo and river case study | done | this commit | [36](docs/learn/36-examples.md) |
 | 37 | `make bench-report` benchmark publication with commit hash | pending | — | — |
 | 38 | Version 0.1.0 packaging, community docs and trusted-publishing workflow | pending | — | — |
 | 39 | Clean-environment wheel checks (pandas-only and polars-only) | pending | — | — |
@@ -137,6 +138,9 @@ learning note 34, and this tracker.
 Step 35 files: `mkdocs.yml`, `Makefile`, `README.md`, site home, quickstart,
 concepts, API, validation, FAQ, scope and learning index, API docstring,
 learning note 35 and this tracker.
+Step 36 files: `examples/quickstart.ipynb`, `examples/panel_demo.py`,
+`examples/river_case_study.py`, `docs/examples.md`, site navigation and index,
+learning note 36 and this tracker.
 
 ## Outstanding release work
 
@@ -745,6 +749,28 @@ learning note 35 and this tracker.
   false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
   determinism 1.000, max_s 6.740.
 
+### 36 — Executable examples and Kamala river case study (2026-12-27)
+
+- Reviewed the supplied Kamala water-level notebook and station-594 raw
+  CSV. Reproduced its ten-minute binning, numeric conversion and
+  0.3–20 m masking. The complete 179,499-bin grid matched the notebook's
+  pandas preprocessing within floating-point tolerance (176,626 raw rows,
+  7,934 missing/masked bins).
+- Selected the first isolated short gap in an otherwise observed 96-row
+  window, 2022-09-19 18:00 to 2022-09-20 09:50 NPT. Both backends
+  proved LK101 LEAK from the linear interpolation at 2022-09-20 01:50,
+  mode noise, seed 3, depth lower bound one ten-minute step.
+  Bounded forward fill returned CLEAR on the identical window.
+  Synthetic fallback also returned LEAK/CLEAR. Raw data stayed outside
+  the repository; the case study records the source fingerprint.
+- Executed notebook code cells on both backends (LEAK, CLEAR, LEAK, CLEAR)
+  and panel demo (LEAK, CLEAR, LEAK, CLEAR). Notebook execution used plain
+  Python because Jupyter tooling was not installed. Added and built the
+  examples documentation page.
+- `make gate`: 957 passed in 102.58 s, coverage 92.19%, 52 observations,
+  false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
+  determinism 1.000, max_s 3.428. Strict docs build passed.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -806,3 +832,4 @@ learning note 35 and this tracker.
 | **report-v1 schema** | Published Draft 2020-12 JSON Schema in `docs/schema/report-v1.json`; benchmark reports are validated against it. |
 | **Summary line** | Text report line with verdict counts in rank order, added above grouped findings. |
 | **Documentation build** | Strict MkDocs Material rendering of the public reference, detector pages, learning notes and downloadable schema. |
+| **Causal gap fill** | Bounded forward fill using the most recent available observation; the river example compares it with bidirectional linear interpolation. |

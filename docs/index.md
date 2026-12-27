@@ -6,6 +6,7 @@ comes with reproducible evidence identifying the offending dependency or
 split.
 
 [Start with the quickstart](quickstart.md){ .md-button .md-button--primary }
+[Run the examples](examples.md){ .md-button }
 [Explore the eight detectors](detectors/README.md){ .md-button }
 
 ## What Chrona checks

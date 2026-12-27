@@ -48,6 +48,7 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Quickstart: quickstart.md
+  - Examples: examples.md
   - Concepts: concepts.md
   - Detectors:
       - Overview: detectors/README.md
