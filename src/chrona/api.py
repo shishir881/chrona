@@ -60,7 +60,8 @@ def audit(
     Parameters
     ----------
     data:
-        A pandas DataFrame, polars DataFrame/LazyFrame, or NumPy array.
+        A pandas DataFrame or polars DataFrame/LazyFrame. The experimental NumPy
+        adapter is outside the v0.1 tabular claim.
     target:
         Name of the prediction target column.
     time:
@@ -80,7 +81,8 @@ def audit(
         position sequences.
     transform_fn:
         Optional callable that receives the native frame and returns the same
-        number of rows in the same order. It is audited in an isolated worker.
+        number of rows with the original time/entity keys and feature columns.
+        Reordered rows can be aligned by unique keys. It runs in an isolated worker.
     pipeline:
         Optional fitted scikit-learn-style transformer for LK102. Named fitted
         input columns must be non-key feature columns in data; unnamed

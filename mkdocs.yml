@@ -1,0 +1,73 @@
+site_name: Chrona
+site_description: Proof-based leakage auditing for time-series machine learning
+repo_url: https://github.com/shishir881/chrona
+repo_name: shishir881/chrona
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+  palette:
+    - scheme: default
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            show_source: false
+            show_signature_annotations: true
+            heading_level: 2
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Quickstart: quickstart.md
+  - Concepts: concepts.md
+  - Detectors:
+      - Overview: detectors/README.md
+      - LK101 — Feature look-ahead: detectors/lk101.md
+      - LK102 — Fit order: detectors/lk102.md
+      - LK103 — Publication lag: detectors/lk103.md
+      - LK201 — Split order: detectors/lk201.md
+      - LK202 — Gap and embargo: detectors/lk202.md
+      - LK203 — Entity overlap: detectors/lk203.md
+      - LK204 — Exact duplicates: detectors/lk204.md
+      - LK205 — Cross-entity look-ahead: detectors/lk205.md
+  - Reference:
+      - Python API: api.md
+      - CLI: cli.md
+      - Report schema: schema/README.md
+      - Scope and limits: scope.md
+  - Validation: validation.md
+  - FAQ: faq.md
+  - Development:
+      - Contracts: contracts.md
+      - Architecture decisions: decisions.md
+      - Implementation plan: plan.md
+      - Learning notes: learn/README.md

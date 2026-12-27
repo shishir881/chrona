@@ -7,8 +7,8 @@ verdicts: `LEAK`, `CLEAR`, `UNDETERMINED`, or `OUT_OF_SCOPE`. A `LEAK` always
 comes with reproducible evidence. Chrona never guesses and never returns
 `CLEAR` by default.
 
-> Status: **Stage 0 complete (gate green)**. The package runs end to end with a
-> fake detector on pandas and polars. Real detectors arrive in Stages 1–2.
+> Status: **Stage 3 in progress**. All eight v0.1 detectors and the TOML CLI
+> are implemented and validated locally.
 
 ## Why
 
@@ -63,6 +63,9 @@ Anything outside the claimed area is refused as `OUT_OF_SCOPE` with a reason.
 See [`docs/scope.md`](docs/scope.md) and [`docs/contracts.md`](docs/contracts.md).
 
 ## Documentation
+
+Build the Material documentation site with `make docs`, or preview it with
+`make docs-serve`. Start at [the documentation home](docs/index.md).
 
 - [`docs/plan.md`](docs/plan.md) — implementation plan and stage gates
 - [`docs/contracts.md`](docs/contracts.md) — fixed types and interfaces

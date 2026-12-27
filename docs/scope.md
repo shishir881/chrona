@@ -2,7 +2,8 @@
 
 Chrona v0.1 audits **leakage in supervised prediction on time-indexed tabular
 data**, using pandas or polars, where the target at time `t+h` is predicted from
-information available at time `t`.
+information available at time `t`. The engine also accepts experimental NumPy
+arrays for adapter groundwork; the v0.1 release claim covers pandas and polars.
 
 ## In scope
 

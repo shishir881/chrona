@@ -1,7 +1,7 @@
 UV ?= uv
 PYTEST_COV ?= --cov=chrona --cov-report=term-missing --cov-fail-under=90
 
-.PHONY: help setup lint format test bench bench-full gate bench-report clean
+.PHONY: help setup lint format test bench bench-full gate bench-report docs docs-serve clean
 
 help:
 	@echo "setup       install the environment (uv sync --all-extras)"
@@ -12,6 +12,8 @@ help:
 	@echo "bench-full  full benchmark grid"
 	@echo "gate        lint + test + bench (Stage 0 gate)"
 	@echo "bench-report regenerate docs/benchmark.md from a full run"
+	@echo "docs        build the documentation site (strict)"
+	@echo "docs-serve  preview the documentation locally"
 
 setup:
 	$(UV) sync --all-extras
@@ -39,6 +41,12 @@ gate: lint test bench
 
 bench-report:
 	$(UV) run python -m benchmarks.run --mode full --report docs/benchmark.md
+
+docs:
+	$(UV) run --extra docs mkdocs build --strict
+
+docs-serve:
+	$(UV) run --extra docs mkdocs serve --strict
 
 clean:
 	rm -rf .pytest_cache .mypy_cache .ruff_cache htmlcov .coverage dist build

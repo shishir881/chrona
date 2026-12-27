@@ -16,8 +16,33 @@ stay comparable across stages.
 
 ## Stage 1 — proof core
 
-- [Stage 1 learning notes (01–16)](../../PROGRESS.md#stage-1-micro-steps)
-- [Stage 1 hardening notes (H1–H8)](../../PROGRESS.md#stage-1-hardening-micro-steps)
+- [01 — stage 1 readiness](01-stage-1-readiness.md)
+- [02 — lk201 red recipes](02-lk201-red-recipes.md)
+- [03 — lk201 detector](03-lk201-detector.md)
+- [04 — lk201 torture docs](04-lk201-torture-docs.md)
+- [05 — lk202 red recipes](05-lk202-red-recipes.md)
+- [06 — lk202 detector](06-lk202-detector.md)
+- [07 — lk202 torture docs](07-lk202-torture-docs.md)
+- [08 — cutoff selection](08-cutoff-selection.md)
+- [09 — comparison](09-comparison.md)
+- [10 — alteration](10-alteration.md)
+- [11 — depth search](11-depth-search.md)
+- [12 — lk101 recipes](12-lk101-recipes.md)
+- [13 — lk101 detector](13-lk101-detector.md)
+- [14 — lk101 depth](14-lk101-depth.md)
+- [15 — lk101 torture docs](15-lk101-torture-docs.md)
+- [16 — stage 1 gate](16-stage-1-gate.md)
+
+### Hardening
+
+- [H1 — stage 1 regressions](H1-stage-1-regressions.md)
+- [H2 — dependency order](H2-dependency-order.md)
+- [H3 — key validation](H3-key-validation.md)
+- [H4 — panel depth](H4-panel-depth.md)
+- [H5 — repeat proof](H5-repeat-proof.md)
+- [H6 — retire fake](H6-retire-fake.md)
+- [H7 — full grid](H7-full-grid.md)
+- [H8 — stage1 gate v2](H8-stage1-gate-v2.md)
 
 ## Stage 2 — declared-context detectors
 
@@ -55,11 +80,10 @@ stay comparable across stages.
 - [31 — Cross-entity perturbation proofs](31-lk205-detector.md)
 - [32 — LK205 torture tests and documentation](32-lk205-torture-docs.md)
 
-The [Stage 2 micro-step table](../../PROGRESS.md#stage-2-micro-steps) records
-completed commits and notes. [Resume here](../../PROGRESS.md#resume-here)
-identifies the next step.
+The repository root's `PROGRESS.md` records completed commits and the next step.
 
 ## Stage 3 — release
 
 - [33 — TOML-driven CLI and strict exit codes](33-cli-config.md)
 - [34 — Published report schema and text summary](34-report-schema.md)
+- [35 — MkDocs Material documentation site](35-docs-site.md)

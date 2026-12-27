@@ -4,23 +4,23 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release (in progress)
-**Micro-step:** 34 — complete
+**Micro-step:** 35 — complete
 **Branch:** `stage-3/release`
-**Last gate:** step 34 (`make gate`): 957 tests, coverage 92.19%, 52 fast
+**Last gate:** step 35 (`make gate`): 957 tests, coverage 92.19%, 52 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 7.014. Targeted report/schema/harness/CLI tests: 67
-passed. Every benchmark report validated against `report-v1` on both runs.
-**Next turn:** say **next** for micro-step 35 — MkDocs Material docs site and
-API/CLI reference.
+determinism 1.000, max_s 6.740. Strict documentation build and all four
+Python/CLI quickstart variants passed.
+**Next turn:** say **next** for micro-step 36 — examples.
 
 ## Resume here
 
-Stage 2 was fast-forwarded into local `main` at `09ecc84`; `stage-3/release`
-was created from it. Pushing `main` and verifying hosted CI remain blocked:
-this environment has no `gh`, token, HTTPS credentials, or usable SSH key.
-Micro-step 34 is complete: published `docs/schema/report-v1.json`, benchmark
-schema validation, text summary line, contract tests, and ADR-030.
-Do not start micro-step 35 in the same turn.
+Execute micro-step 36 only: add the quickstart notebook, panel demonstration
+and river case study (synthetic data if private inputs are unavailable).
+Run the examples, verify both backends where applicable, run `make gate`,
+write the learning note, update the tracker, commit and stop. Stage 2 is
+merged into local `main` at `09ecc84`. Pushing main and hosted CI
+verification remain unconfirmed due to missing credentials. Stage 3
+steps 33–35 are complete.
 
 ## Stage map
 
@@ -29,7 +29,7 @@ Do not start micro-step 35 in the same turn.
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
 | 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204, LK101 follow-up and LK205 complete locally; hosted CI unverified | complete locally |
-| 3 | CLI, docs, release 0.1.0 | steps 33–34 gate green; 35–39 pending | in progress |
+| 3 | CLI, docs, release 0.1.0 | steps 33–35 gate green; 36–39 pending | in progress |
 
 ## Stage 1 workflow
 
@@ -119,9 +119,9 @@ Each number is one micro-step and stops for review.
 
 | # | Micro-step | State | Commit | Note |
 |---|---|---|---|---|
-| 33 | TOML-driven `chrona run`, config/data contract, strict exit codes, tests and docs | done | this commit | [33](docs/learn/33-cli-config.md) |
-| 34 | Report text polish and published `report-v1` JSON Schema with validation | done | this commit | [34](docs/learn/34-report-schema.md) |
-| 35 | MkDocs Material docs site and API/CLI reference | pending | — | — |
+| 33 | TOML-driven `chrona run`, config/data contract, strict exit codes, tests and docs | done | 6ede6ca | [33](docs/learn/33-cli-config.md) |
+| 34 | Report text polish and published `report-v1` JSON Schema with validation | done | daf831a | [34](docs/learn/34-report-schema.md) |
+| 35 | MkDocs Material docs site and API/CLI reference | done | this commit | [35](docs/learn/35-docs-site.md) |
 | 36 | Quickstart notebook, panel demo and river case study | pending | — | — |
 | 37 | `make bench-report` benchmark publication with commit hash | pending | — | — |
 | 38 | Version 0.1.0 packaging, community docs and trusted-publishing workflow | pending | — | — |
@@ -134,6 +134,9 @@ Step 34 files: `docs/schema/report-v1.json`, `docs/schema/README.md`,
 `src/chrona/report.py`, `benchmarks/run.py`, `pyproject.toml`, `uv.lock`,
 report/schema/harness tests, `docs/contracts.md`, `docs/cli.md`, ADR-030,
 learning note 34, and this tracker.
+Step 35 files: `mkdocs.yml`, `Makefile`, `README.md`, site home, quickstart,
+concepts, API, validation, FAQ, scope and learning index, API docstring,
+learning note 35 and this tracker.
 
 ## Outstanding release work
 
@@ -725,6 +728,23 @@ learning note 34, and this tracker.
   alarms 0, recall 1.000, undetermined 0.000, parity 1.000, determinism 1.000,
   max_s 7.014. `GATE PASSED: lint, types, tests, benchmark`.
 
+### 35 — MkDocs Material documentation site (2026-12-27)
+
+- Reviewed Stage 2 closeout and Stage 3 CLI/report commits. Built the
+  Material site with navigation for all eight detector pages, generated
+  Python API reference, CLI, report schema, scope and learning notes.
+  Added quickstart, concepts, validation and FAQ pages.
+- `make docs` builds strictly; `make docs-serve` previews locally.
+  Final strict build took 3.54 s. Verified 17 primary pages and local
+  link targets; published JSON Schema is byte-identical. Material emitted
+  an informational end-of-life notice for May 2027; the requested
+  Material stack is retained.
+- Executed both Python quickstarts: LEAK then CLEAR. Both CLI variants
+  returned CLEAR, exit 0, and strict exit 2 for unmeasured depth.
+- `make gate`: 957 passed in 187.73 s, coverage 92.19%, 52 observations,
+  false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
+  determinism 1.000, max_s 6.740.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -785,3 +805,4 @@ learning note 34, and this tracker.
 | **Strict mode** | CLI mode returning exit 2 for any non-CLEAR report or `depth_measured=false`; LEAK still exits 1. |
 | **report-v1 schema** | Published Draft 2020-12 JSON Schema in `docs/schema/report-v1.json`; benchmark reports are validated against it. |
 | **Summary line** | Text report line with verdict counts in rank order, added above grouped findings. |
+| **Documentation build** | Strict MkDocs Material rendering of the public reference, detector pages, learning notes and downloadable schema. |
