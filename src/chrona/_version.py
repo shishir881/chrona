@@ -7,4 +7,4 @@ from importlib.metadata import PackageNotFoundError, version
 try:
     __version__: str = version("chrona")
 except PackageNotFoundError:  # pragma: no cover - editable/source checkout
-    __version__ = "0.0.0"
+    __version__ = "0.1.0"

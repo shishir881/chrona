@@ -73,4 +73,5 @@ nav:
       - Contracts: contracts.md
       - Architecture decisions: decisions.md
       - Implementation plan: plan.md
+      - Release procedure: release.md
       - Learning notes: learn/README.md

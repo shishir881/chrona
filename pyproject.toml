@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "chrona"
-version = "0.0.0"
+version = "0.1.0"
 description = "Proof-based leakage auditing for time-series machine learning"
 readme = "README.md"
 license = { text = "MIT" }
@@ -58,8 +58,8 @@ dev = [
 chrona = "chrona.cli:main"
 
 [project.urls]
-Repository = "https://github.com/example/chrona"
-Documentation = "https://example.github.io/chrona"
+Repository = "https://github.com/shishir881/chrona"
+Documentation = "https://github.com/shishir881/chrona/tree/main/docs"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/chrona"]

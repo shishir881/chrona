@@ -4,24 +4,22 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release (in progress)
-**Micro-step:** 37 — complete
+**Micro-step:** 38 — complete locally
 **Branch:** `stage-3/release`
-**Last gate:** step 37 (`make gate`): 960 tests, coverage 92.19%, 52 fast
-observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 3.797. Full clean-revision report at `fdea48f`:
-1872 observations, all expected verdicts, full parity and determinism,
-zero errors, max_s 8.776. Dedicated 20k × 50: pandas 27.947 s (review
-flag), polars 21.700 s; both pass the 30 s cap.
-**Next turn:** say **next** for micro-step 38 — release packaging.
+**Last gate:** step 38: 960 tests, 92% coverage, 52 fast observations,
+false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
+determinism 1.000, max_s 7.685. Step 37 full clean-revision report at
+`fdea48f` remains the published benchmark evidence.
+**Next turn:** say **next** for micro-step 39 — clean-environment wheel checks.
 
 ## Resume here
 
-Execute micro-step 38 only: version 0.1.0 packaging, README, CHANGELOG,
-SECURITY, CONTRIBUTING, issue templates and the trusted-publishing
-workflow. Verify package/build metadata and release checks, run
-`make gate`, write the learning note, update the tracker, commit and stop
-before any PyPI publication. Stage 2 is merged into local `main` at
-`09ecc84`; hosted CI remains unconfirmed. Stage 3 steps 33–37 are complete.
+Execute micro-step 39 only: verify the 0.1.0 wheel in separate clean
+pandas-only and polars-only environments. Run the relevant smoke checks and
+`make gate`, write the learning note, update the tracker and commit.
+Stage 2 is merged into local `main` at `09ecc84`; hosted CI remains
+unconfirmed. Step 38 built both distributions and passed strict Twine checks.
+Trusted-publisher registration and package-index publication remain pending.
 
 ## Stage map
 
@@ -30,7 +28,7 @@ before any PyPI publication. Stage 2 is merged into local `main` at
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
 | 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204, LK101 follow-up and LK205 complete locally; hosted CI unverified | complete locally |
-| 3 | CLI, docs, release 0.1.0 | steps 33–37 gate green; 38–39 pending | in progress |
+| 3 | CLI, docs, release 0.1.0 | steps 33–38 gate green; 39 pending | in progress |
 
 ## Stage 1 workflow
 
@@ -124,8 +122,8 @@ Each number is one micro-step and stops for review.
 | 34 | Report text polish and published `report-v1` JSON Schema with validation | done | daf831a | [34](docs/learn/34-report-schema.md) |
 | 35 | MkDocs Material docs site and API/CLI reference | done | 0670aa0 | [35](docs/learn/35-docs-site.md) |
 | 36 | Quickstart notebook, panel demo and river case study | done | 9c2fb59 | [36](docs/learn/36-examples.md) |
-| 37 | Full benchmark publication and discovered LK101 determinism regression | done | fdea48f + this commit | [37](docs/learn/37-benchmark-publication.md) |
-| 38 | Version 0.1.0 packaging, community docs and trusted-publishing workflow | pending | — | — |
+| 37 | Full benchmark publication and discovered LK101 determinism regression | done | fdea48f + 8389256 | [37](docs/learn/37-benchmark-publication.md) |
+| 38 | Version 0.1.0 packaging, community docs and trusted-publishing workflow | done (local) | this commit | [38](docs/learn/38-release-packaging.md) |
 | 39 | Clean-environment wheel checks (pandas-only and polars-only) | pending | — | — |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
@@ -803,6 +801,15 @@ learning note 36 and this tracker.
   observations, false alarms 0, recall 1.000, undetermined 0.000,
   parity 1.000, determinism 1.000, max_s 3.797.
 
+### 38 — Release packaging (2026-12-28)
+
+- Set version 0.1.0 and prepared the source archive and wheel.
+- Added community documentation, issue forms, trusted-publishing workflow
+  and release procedure. Both distributions passed strict Twine checks.
+- Gate passed: 960 tests, 92% coverage, 52 observations, zero false alarms,
+  recall, parity and determinism 1.000, undetermined 0.000, max_s 7.685.
+- Hosted CI and publication are pending. Next: separate clean wheel installs.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -866,3 +873,4 @@ learning note 36 and this tracker.
 | **Documentation build** | Strict MkDocs Material rendering of the public reference, detector pages, learning notes and downloadable schema. |
 | **Causal gap fill** | Bounded forward fill using the most recent available observation; the river example compares it with bidirectional linear interpolation. |
 | **Benchmark provenance** | Audited Git commit, initial worktree cleanliness and environment versions recorded before a full benchmark run. |
+| **Trusted publishing** | Short-lived OIDC credentials scoped to a registered release workflow and environment. |

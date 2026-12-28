@@ -1,0 +1,139 @@
+name: Release distributions
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify release tag
+        if: github.event_name == 'push'
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import tomllib
+          with open("pyproject.toml", "rb") as file:
+              version = tomllib.load(file)["project"]["version"]
+          assert os.environ["RELEASE_TAG"] == f"v{version}", "Tag/version mismatch"
+          PY
+      - run: uv sync --all-extras --locked
+      - run: make gate
+      - run: make docs
+      - run: uv build
+      - run: uvx twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+          if-no-files-found: error
+
+  testpypi:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  clean-install:
+    needs: testpypi
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [pandas, polars]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Download and verify uploaded wheel
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          for attempt in {1..6}; do
+            if python -m pip download --no-deps --only-binary=:all: \
+              --index-url https://test.pypi.org/simple/ "chrona==$version" \
+              --dest downloaded; then
+              break
+            fi
+            sleep 10
+          done
+          cmp dist/*.whl downloaded/*.whl
+      - name: Install with one backend
+        env:
+          CHRONA_BACKEND: ${{ matrix.backend }}
+        run: |
+          uv venv .clean
+          wheel=$(find downloaded -name '*.whl' -print -quit)
+          uv pip install --python .clean/bin/python "${wheel}[${CHRONA_BACKEND}]"
+      - name: Audit installed package
+        env:
+          CHRONA_BACKEND: ${{ matrix.backend }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          .clean/bin/python - <<'PY'
+          import importlib.util
+          import os
+          import chrona
+
+          backend = os.environ["CHRONA_BACKEND"]
+          other = "polars" if backend == "pandas" else "pandas"
+          assert importlib.util.find_spec(other) is None
+          assert chrona.__version__ == os.environ["RELEASE_TAG"][1:]
+          data = {"t": list(range(8)), "x": list(range(8)), "y": list(range(8))}
+          if backend == "pandas":
+              import pandas as pd
+              frame = pd.DataFrame(data)
+          else:
+              import polars as pl
+              frame = pl.DataFrame(data)
+          report = chrona.audit(
+              frame, target="y", time="t", split=(range(4), range(5, 8)),
+              transform_fn=lambda data: data, detectors=["LK101", "LK201", "LK202"],
+          )
+          assert report.overall is chrona.Verdict.CLEAR, report.to_text()
+          assert {f.code for f in report.findings} == {"LK101", "LK201", "LK202"}
+          assert report.scope["backend"] == backend
+          print(chrona.__version__, backend, report.overall)
+          PY
+          .clean/bin/chrona --help
+
+  pypi:
+    needs: clean-install
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

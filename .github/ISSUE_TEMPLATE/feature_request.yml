@@ -1,0 +1,18 @@
+name: Feature request
+description: Propose a capability or improvement
+title: "[Feature] "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Use case and desired behavior
+      description: Describe the problem, expected result and applicable scope.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example or acceptance criteria
+      description: Include a shareable example or how the improvement could be verified.
+    validations:
+      required: true

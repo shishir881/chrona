@@ -7,8 +7,8 @@ verdicts: `LEAK`, `CLEAR`, `UNDETERMINED`, or `OUT_OF_SCOPE`. A `LEAK` always
 comes with reproducible evidence. Chrona never guesses and never returns
 `CLEAR` by default.
 
-> Status: **Stage 3 in progress**. All eight v0.1 detectors and the TOML CLI
-> are implemented and validated locally.
+> Status: **0.1.0 release preparation**. All eight detectors and the TOML CLI
+> are implemented and validated locally. Package publication is pending.
 
 ## Why
 
@@ -17,31 +17,34 @@ scaler fitted before the split can leak test statistics. A split can leave no
 gap for the forecast horizon. Chrona is built to prove these problems rather
 than score them heuristically.
 
-## Install (development)
+## Install from the source checkout
+
+Python 3.11–3.13 is supported. Choose pandas or polars.
 
 ```bash
-uv sync --all-extras
-make gate
+python -m pip install ".[pandas]"
+# Or: python -m pip install ".[polars]"
 ```
+
+For development, run `uv sync --all-extras` and `make gate`.
 
 ## Usage
 
 ```python
 import chrona
+import pandas as pd
+
+data = pd.DataFrame({"t": range(8), "x": range(8), "y": range(8)})
+
+def leaking(frame):
+    return frame.assign(feature=frame["x"].shift(-1))[["t", "feature"]]
 
 report = chrona.audit(
-    df,
-    target="y",
-    time="timestamp",
-    entity="symbol",          # optional
-    horizon=1,
-    goal="future_time",
-    split=chrona.SplitIndices(train=train_rows, test=test_rows),
-    transform_fn=build_features,   # optional; audited in isolation
+    data, target="y", time="t",
+    transform_fn=leaking, detectors=["LK101"],
 )
 print(report.to_text())
-print(report.overall)          # LEAK / CLEAR / UNDETERMINED / OUT_OF_SCOPE
-raise SystemExit(report.exit_code(strict=True))
+print(report.overall.value)  # LEAK
 ```
 
 `report.to_json()` is canonical and byte-identical for the same input and seed.
@@ -71,6 +74,12 @@ Build the Material documentation site with `make docs`, or preview it with
 - [`docs/contracts.md`](docs/contracts.md) — fixed types and interfaces
 - [`docs/decisions.md`](docs/decisions.md) — architecture decision log
 - [`docs/scope.md`](docs/scope.md) — claimed area and refusals
+
+## Validation and community
+
+- [Full benchmark](docs/benchmark.md) and [real-data river example](docs/examples.md)
+- [Changelog](CHANGELOG.md), [contributing guide](CONTRIBUTING.md), and [security policy](SECURITY.md)
+- [Release procedure](docs/release.md)
 
 ## Licence
 

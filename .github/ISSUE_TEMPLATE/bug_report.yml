@@ -1,0 +1,24 @@
+name: Bug report
+description: Report a reproducible audit, CLI or installation problem
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Chrona version, Python version and backend
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Include detector codes, shareable data, configuration and steps. Remove confidential data and credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: Include verdict, reason, evidence or error output where available.
+    validations:
+      required: true
