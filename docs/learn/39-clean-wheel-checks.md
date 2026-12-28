@@ -12,8 +12,7 @@ independently and automate the same checks in CI and release validation.
 ## What changed
 
 - Added `scripts/release_smoke.py` and reused it in both workflows.
-- Built a fresh wheel and installed its backend extras in two separate virtual
-  environments outside the repository.
+- Installed the wheel's backend extras in two separate virtual environments.
 - Recorded the hosted Stage 1 benchmark result and local release validation.
 
 ## What I learned
@@ -49,6 +48,4 @@ GATE PASSED: lint, types, tests, benchmark
 
 ## Next micro-step
 
-Stage 3 local implementation is complete. Merge and hosted release
-validation require the next authorized turn, followed by the maintainer's
-publishing procedure.
+Stage 3 is complete locally. Merge and validate hosted checks before publishing.

@@ -3,14 +3,14 @@
 Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
-**Stage:** 3 — release (hosted validation blocked)
-**Micro-step:** 40 — verification complete (red)
+**Stage:** 3 — release (local corrections complete)
+**Micro-step:** 41 — complete locally
 **Branch:** `stage-3/release`
-**Last gate:** step 39: 960 tests, 92% coverage, 52 fast observations,
+**Last gate:** step 41: 961 tests, 92% coverage, 52 fast observations,
 false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 6.948. Both isolated 0.1.0 wheel installations
+determinism 1.000, max_s 7.244. Both isolated 0.1.0 wheel installations
 passed. Step 37 full report at `fdea48f` remains the published benchmark.
-**Next turn:** step 41 — correct the Step 39 note word count and rerun the gate.
+**Next turn:** verify hosted CI and nightly after integrating the corrections.
 
 ## Resume here
 
@@ -19,12 +19,15 @@ Stage 3 is integrated into remote `main` at `081d819`. CI run
 [52299703539](https://github.com/shishir881/chrona/actions/runs/52299703539)
 passed lint/types, the fast benchmark and performance, and both backend
 clean installs. The Python 3.11 and 3.13 test jobs failed at `make test`.
-The local documentation test reproduces a failure: the Step 39 note has
-308 words, exceeding the 300-word maximum. Step 41 corrects the note and
-runs `make gate`. The public annotations report exit code 2; detailed logs
+The local documentation test reproduced a failure: the Step 39 note had
+308 words, exceeding the 300-word maximum. With `CI=true` and
+`GITHUB_ACTIONS=true`, the CLI help assertion also failed because Rich inserts
+ANSI escapes inside option names. Step 41 corrected both; the targeted suite
+and full gate passed with the GitHub Actions environment flags enabled.
+The public annotations report exit code 2; detailed logs
 remain unavailable, so the hosted failure cause is unconfirmed.
-Hosted nightly validation on the integrated revision is pending. Trusted
-publisher registration and package-index publication remain pending.
+Integrate the correction with authorization and verify hosted CI and nightly.
+Trusted publisher registration and package-index publication remain pending.
 Stop before publication.
 
 ## Stage map
@@ -34,7 +37,7 @@ Stop before publication.
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted nightly green at `265c46d` | complete locally |
 | 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204, LK101 follow-up and LK205 complete locally; hosted CI unverified | complete locally |
-| 3 | CLI, docs, release 0.1.0 | steps 33–39 gate green; hosted CI test jobs failed | hosted validation blocked |
+| 3 | CLI, docs, release 0.1.0 | step 41 gate green; corrected hosted CI pending | complete locally |
 
 ## Stage 1 workflow
 
@@ -132,7 +135,7 @@ Each number is one micro-step and stops for review.
 | 38 | Version 0.1.0 packaging, community docs and trusted-publishing workflow | done (local) | this commit | [38](docs/learn/38-release-packaging.md) |
 | 39 | Clean-environment wheel checks (pandas-only and polars-only) | done (local) | 081d819 | [39](docs/learn/39-clean-wheel-checks.md) |
 | 40 | Verify integrated release CI and reproduce a local regression | done (red) | this commit | [40](docs/learn/40-hosted-release-validation.md) |
-| 41 | Restore Step 39 learning-note word budget; rerun gate | pending | — | — |
+| 41 | Restore Step 39 note word budget and make CLI help assertions color-independent; rerun gate | done (local) | this commit | [41](docs/learn/41-ci-test-regressions.md) |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -151,7 +154,7 @@ learning note 36 and this tracker.
 ## Outstanding release work
 
 - Hosted Nightly run [52280285009](https://github.com/shishir881/chrona/actions/runs/52280285009), attempt 2, passed full benchmarks and performance on Ubuntu, Windows and macOS for Stage 1 revision `265c46d`.
-- Hosted CI at `081d819`: lint/types, fast benchmark/performance and both clean installs passed. Correct the locally reproduced Step 39 note failure in step 41, revalidate, and obtain detailed hosted logs if failures persist. The merged revision nightly is pending.
+- Hosted CI at `081d819`: lint/types, fast benchmark/performance and both clean installs passed. Step 41 corrected two locally reproduced test failures and passed the gate. Hosted CI and nightly validation of the corrected revision remain pending.
 - Configure trusted publishers and release environments before publication.
 - ADR-004 strict exit handling is implemented and tested in step 33.
 - Ensure new Stage 2 recipes support full mode's regime builder and raise the
@@ -843,6 +846,17 @@ learning note 36 and this tracker.
   plausible cause of the hosted failures, which remain unconfirmed.
   Step 41 records the correction. No gate threshold changed.
 
+### 41 — CI test regressions (2026-12-28)
+
+- With `CI=true GITHUB_ACTIONS=true`, CLI and learning-note tests reproduced
+  two failures: ANSI escapes split the option text and Step 39 exceeded 300 words.
+- Shortened Step 39 to 291 words and used Click's ANSI removal in the help
+  test, parameterized for both environment settings. Targeted tests: 28 passed.
+- Strict docs build passed in 7.49 s. `make gate` with CI flags: 961 passed in
+  200.79 s, coverage 92%, 52 observations, false alarms 0, recall 1.000,
+  undetermined 0.000, parity 1.000, determinism 1.000, max_s 7.244.
+  Hosted validation of the correction remains pending.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -909,3 +923,4 @@ learning note 36 and this tracker.
 | **Trusted publishing** | Short-lived OIDC credentials scoped to a registered release workflow and environment. |
 | **Clean wheel check** | Install the distribution with one backend extra into a fresh environment and verify audit and CLI behavior. |
 | **Hosted validation** | GitHub Actions checks tied to the exact integrated revision, including tests, independent backend installations and nightly benchmarks. |
+| **ANSI escapes** | Terminal formatting sequences that can interrupt raw captured text without changing the visible CLI option names. |

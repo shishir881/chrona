@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import click
 import pytest
 from typer.testing import CliRunner
 
@@ -219,15 +220,25 @@ def test_config_errors_exit_three(tmp_path: Path, text: str, fragment: str) -> N
     assert fragment in result.output
 
 
-def test_help_lists_command_and_options() -> None:
+@pytest.mark.parametrize("github_actions", [False, True])
+def test_help_lists_command_and_options(
+    monkeypatch: pytest.MonkeyPatch, github_actions: bool
+) -> None:
+    if github_actions:
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        monkeypatch.setenv("CI", "true")
+    else:
+        monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+        monkeypatch.delenv("CI", raising=False)
     runner = CliRunner()
     root = runner.invoke(app, ["--help"])
     assert root.exit_code == 0
-    assert "run" in root.output
+    assert "run" in click.unstyle(root.output)
     command = runner.invoke(app, ["run", "--help"])
     assert command.exit_code == 0
+    output = click.unstyle(command.output)
     for option in ("--format", "--strict", "--seed", "--budget", "audit.toml"):
-        assert option in command.output
+        assert option in output
 
 
 def test_main_entrypoint_returns_and_exits(
