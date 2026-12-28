@@ -3,32 +3,32 @@
 Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
-**Stage:** 3 — release (in progress)
-**Micro-step:** 38 — complete locally
+**Stage:** 3 — release (local implementation complete)
+**Micro-step:** 39 — complete locally
 **Branch:** `stage-3/release`
-**Last gate:** step 38: 960 tests, 92% coverage, 52 fast observations,
+**Last gate:** step 39: 960 tests, 92% coverage, 52 fast observations,
 false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 7.685. Step 37 full clean-revision report at
-`fdea48f` remains the published benchmark evidence.
-**Next turn:** say **next** for micro-step 39 — clean-environment wheel checks.
+determinism 1.000, max_s 6.948. Both isolated 0.1.0 wheel installations
+passed. Step 37 full report at `fdea48f` remains the published benchmark.
+**Next turn:** authorize integration into main and hosted release validation.
 
 ## Resume here
 
-Execute micro-step 39 only: verify the 0.1.0 wheel in separate clean
-pandas-only and polars-only environments. Run the relevant smoke checks and
-`make gate`, write the learning note, update the tracker and commit.
-Stage 2 is merged into local `main` at `09ecc84`; hosted CI remains
-unconfirmed. Step 38 built both distributions and passed strict Twine checks.
-Trusted-publisher registration and package-index publication remain pending.
+All 39 planned micro-steps and Stage 1 hardening are complete locally.
+Stage 3 is ready for integration. Merge only with authorization, then
+verify hosted CI and nightly benchmarks on the merged revision.
+The supplied nightly run passed on three platforms at Stage 1 revision
+`265c46d`. Trusted-publisher registration and package-index publication
+remain pending. Stop before publication.
 
 ## Stage map
 
 | Stage | Scope | Gate 1/2/3 | Status |
 |---|---|---|---|
 | 0 | foundation, fake LK000 | green | complete |
-| 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
+| 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted nightly green at `265c46d` | complete locally |
 | 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204, LK101 follow-up and LK205 complete locally; hosted CI unverified | complete locally |
-| 3 | CLI, docs, release 0.1.0 | steps 33–38 gate green; 39 pending | in progress |
+| 3 | CLI, docs, release 0.1.0 | steps 33–39 gate green; hosted release revision pending | complete locally |
 
 ## Stage 1 workflow
 
@@ -124,7 +124,7 @@ Each number is one micro-step and stops for review.
 | 36 | Quickstart notebook, panel demo and river case study | done | 9c2fb59 | [36](docs/learn/36-examples.md) |
 | 37 | Full benchmark publication and discovered LK101 determinism regression | done | fdea48f + 8389256 | [37](docs/learn/37-benchmark-publication.md) |
 | 38 | Version 0.1.0 packaging, community docs and trusted-publishing workflow | done (local) | this commit | [38](docs/learn/38-release-packaging.md) |
-| 39 | Clean-environment wheel checks (pandas-only and polars-only) | pending | — | — |
+| 39 | Clean-environment wheel checks (pandas-only and polars-only) | done (local) | this commit | [39](docs/learn/39-clean-wheel-checks.md) |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -142,7 +142,9 @@ learning note 36 and this tracker.
 
 ## Outstanding release work
 
-- Confirm hosted GitHub CI clean-install and nightly jobs, plus hosted timing.
+- Hosted Nightly run [52280285009](https://github.com/shishir881/chrona/actions/runs/52280285009), attempt 2, passed full benchmarks and performance on Ubuntu, Windows and macOS for Stage 1 revision `265c46d`.
+- Confirm hosted CI, clean-install and nightly jobs for the merged Stage 3 release revision.
+- Configure trusted publishers and release environments before publication.
 - ADR-004 strict exit handling is implemented and tested in step 33.
 - Ensure new Stage 2 recipes support full mode's regime builder and raise the
   observation minimum as the real case registry grows.
@@ -810,6 +812,16 @@ learning note 36 and this tracker.
   recall, parity and determinism 1.000, undetermined 0.000, max_s 7.685.
 - Hosted CI and publication are pending. Next: separate clean wheel installs.
 
+### 39 — Clean wheel checks (2026-12-28)
+
+- Built 0.1.0 and tested independent pandas-only and polars-only environments
+  with the shared release smoke script. Both passed leak, honest control,
+  CLI JSON and strict exit-code checks.
+- Recorded hosted Stage 1 nightly success on three platforms.
+- Gate passed: 960 tests, 92% coverage, 52 observations, zero false alarms,
+  recall, parity and determinism 1.000, undetermined 0.000, max_s 6.948.
+- Local Stage 3 complete; merged-release hosted CI and publication pending.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -874,3 +886,4 @@ learning note 36 and this tracker.
 | **Causal gap fill** | Bounded forward fill using the most recent available observation; the river example compares it with bidirectional linear interpolation. |
 | **Benchmark provenance** | Audited Git commit, initial worktree cleanliness and environment versions recorded before a full benchmark run. |
 | **Trusted publishing** | Short-lived OIDC credentials scoped to a registered release workflow and environment. |
+| **Clean wheel check** | Install the distribution with one backend extra into a fresh environment and verify audit and CLI behavior. |

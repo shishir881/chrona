@@ -90,3 +90,4 @@ The repository root's `PROGRESS.md` records completed commits and the next step.
 - [36 — Executable examples and river case study](36-examples.md)
 - [37 — Full benchmark publication](37-benchmark-publication.md)
 - [38 — Release packaging and trusted publishing](38-release-packaging.md)
+- [39 — Clean wheel checks](39-clean-wheel-checks.md)

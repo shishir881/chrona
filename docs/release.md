@@ -29,7 +29,8 @@ the release sequence:
 3. Download the TestPyPI wheel without dependencies, verify it matches the
    original artifact byte for byte, and install it with each backend in
    separate clean environments. Resolve dependencies from the normal package
-   index and run the audit and CLI smoke checks.
+   index and run the audit and CLI smoke checks using
+   `scripts/release_smoke.py`.
 4. Following the production environment approval, publish the same built
    artifacts to PyPI.
 

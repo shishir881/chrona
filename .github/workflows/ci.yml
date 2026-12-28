@@ -73,44 +73,11 @@ jobs:
           python-version: "3.11"
       - run: uv build
       - run: uv venv .clean
-      - run: uv pip install --python .clean/bin/python dist/*.whl ${{ matrix.backend }}
-      - name: Import and audit with only ${{ matrix.backend }}
+      - name: Install and audit wheel with one backend
         env:
           CHRONA_BACKEND: ${{ matrix.backend }}
         run: |
-          .clean/bin/python - <<'PY'
-          import os
-          import importlib.util
-
-          import chrona
-
-          backend = os.environ["CHRONA_BACKEND"]
-          other = "polars" if backend == "pandas" else "pandas"
-          assert importlib.util.find_spec(other) is None
-          if backend == "pandas":
-              import pandas as pd
-
-              frame = pd.DataFrame(
-                  {"t": pd.date_range("2024-01-01", periods=6, freq="h"), "y": range(6)}
-              )
-          else:
-              import polars as pl
-
-              frame = pl.DataFrame(
-                  {"t": pl.datetime_range(
-                      pl.datetime(2024, 1, 1),
-                      pl.datetime(2024, 1, 1, 5),
-                      "1h",
-                      eager=True,
-                  ), "y": list(range(6))}
-              )
-
-          report = chrona.audit(
-              frame, target="y", time="t", split=(range(3), range(3, 6)),
-              transform_fn=lambda data: data, detectors=["LK101", "LK201", "LK202"],
-          )
-          assert report.overall is chrona.Verdict.CLEAR, report.to_text()
-          assert {f.code for f in report.findings} == {"LK101", "LK201", "LK202"}
-          assert report.scope["backend"] == backend
-          print(chrona.__version__, backend, report.overall)
-          PY
+          wheel=$(find dist -name '*.whl' -print -quit)
+          uv pip install --python .clean/bin/python "${wheel}[${CHRONA_BACKEND}]"
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          .clean/bin/python scripts/release_smoke.py "$CHRONA_BACKEND" --version "$version"

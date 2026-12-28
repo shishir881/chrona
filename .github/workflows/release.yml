@@ -64,6 +64,7 @@ jobs:
       matrix:
         backend: [pandas, polars]
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: python-distributions
@@ -98,32 +99,7 @@ jobs:
           CHRONA_BACKEND: ${{ matrix.backend }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          .clean/bin/python - <<'PY'
-          import importlib.util
-          import os
-          import chrona
-
-          backend = os.environ["CHRONA_BACKEND"]
-          other = "polars" if backend == "pandas" else "pandas"
-          assert importlib.util.find_spec(other) is None
-          assert chrona.__version__ == os.environ["RELEASE_TAG"][1:]
-          data = {"t": list(range(8)), "x": list(range(8)), "y": list(range(8))}
-          if backend == "pandas":
-              import pandas as pd
-              frame = pd.DataFrame(data)
-          else:
-              import polars as pl
-              frame = pl.DataFrame(data)
-          report = chrona.audit(
-              frame, target="y", time="t", split=(range(4), range(5, 8)),
-              transform_fn=lambda data: data, detectors=["LK101", "LK201", "LK202"],
-          )
-          assert report.overall is chrona.Verdict.CLEAR, report.to_text()
-          assert {f.code for f in report.findings} == {"LK101", "LK201", "LK202"}
-          assert report.scope["backend"] == backend
-          print(chrona.__version__, backend, report.overall)
-          PY
-          .clean/bin/chrona --help
+          .clean/bin/python scripts/release_smoke.py "$CHRONA_BACKEND" --version "${RELEASE_TAG#v}"
 
   pypi:
     needs: clean-install
