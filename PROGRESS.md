@@ -10,7 +10,7 @@ file is the single live tracker.
 false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
 determinism 1.000, max_s 7.244. Both isolated 0.1.0 wheel installations
 passed. Step 37 full report at `fdea48f` remains the published benchmark.
-**Next turn:** verify hosted CI and nightly after integrating the corrections.
+**Next turn:** step 42 — ensure CI selects the requested Python version.
 
 ## Resume here
 
@@ -24,9 +24,10 @@ The local documentation test reproduced a failure: the Step 39 note had
 `GITHUB_ACTIONS=true`, the CLI help assertion also failed because Rich inserts
 ANSI escapes inside option names. Step 41 corrected both; the targeted suite
 and full gate passed with the GitHub Actions environment flags enabled.
-The public annotations report exit code 2; detailed logs
-remain unavailable, so the hosted failure cause is unconfirmed.
-Integrate the correction with authorization and verify hosted CI and nightly.
+The maintainer supplied both hosted pytest logs, confirming these exact two
+failures. Both jobs also reported Python 3.12.16 despite their 3.11 and 3.13
+matrix labels. Step 42 must correct interpreter selection and check the
+actual version before hosted validation of the corrected revision.
 Trusted publisher registration and package-index publication remain pending.
 Stop before publication.
 
@@ -136,6 +137,7 @@ Each number is one micro-step and stops for review.
 | 39 | Clean-environment wheel checks (pandas-only and polars-only) | done (local) | 081d819 | [39](docs/learn/39-clean-wheel-checks.md) |
 | 40 | Verify integrated release CI and reproduce a local regression | done (red) | this commit | [40](docs/learn/40-hosted-release-validation.md) |
 | 41 | Restore Step 39 note word budget and make CLI help assertions color-independent; rerun gate | done (local) | this commit | [41](docs/learn/41-ci-test-regressions.md) |
+| 42 | Ensure CI uses the requested matrix Python version and verifies it | pending | — | — |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -155,6 +157,7 @@ learning note 36 and this tracker.
 
 - Hosted Nightly run [52280285009](https://github.com/shishir881/chrona/actions/runs/52280285009), attempt 2, passed full benchmarks and performance on Ubuntu, Windows and macOS for Stage 1 revision `265c46d`.
 - Hosted CI at `081d819`: lint/types, fast benchmark/performance and both clean installs passed. Step 41 corrected two locally reproduced test failures and passed the gate. Hosted CI and nightly validation of the corrected revision remain pending.
+- Both hosted test jobs ran Python 3.12.16 despite their matrix labels. Correct interpreter selection in step 42.
 - Configure trusted publishers and release environments before publication.
 - ADR-004 strict exit handling is implemented and tested in step 33.
 - Ensure new Stage 2 recipes support full mode's regime builder and raise the
@@ -856,6 +859,9 @@ learning note 36 and this tracker.
   200.79 s, coverage 92%, 52 observations, false alarms 0, recall 1.000,
   undetermined 0.000, parity 1.000, determinism 1.000, max_s 7.244.
   Hosted validation of the correction remains pending.
+- Maintainer-provided logs subsequently confirmed both failures (958 passed,
+  2 failed in each job) and revealed both jobs ran Python 3.12.16.
+  Interpreter selection is tracked in step 42 for the next turn.
 
 ## Glossary
 

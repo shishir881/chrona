@@ -27,8 +27,9 @@ captured help preserves the assertion about which options are documented.
 
 The note length limit serves a separate documentation contract. Removing
 redundant prose restores compliance and retains the actual validation output.
-The hosted failure details require authenticated access, so both reproduced
-failures remain plausible explanations until a new hosted run succeeds.
+The maintainer supplied both hosted logs and confirmed the two failures.
+Both jobs ran Python 3.12.16 despite their matrix labels, revealing a separate
+interpreter selection issue.
 
 ## Evidence
 
@@ -48,5 +49,4 @@ Documentation built in 7.49 seconds
 
 ## Next micro-step
 
-Verify the corrected revision using hosted CI and the full nightly matrix
-before proceeding with publication.
+Correct CI interpreter selection in step 42 before repeating hosted validation.
