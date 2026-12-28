@@ -12,6 +12,8 @@ jobs:
   full-benchmark:
     name: Full benchmark (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    env:
+      UV_PYTHON: "3.11"
     strategy:
       fail-fast: false
       matrix:
@@ -23,7 +25,7 @@ jobs:
           enable-cache: true
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ env.UV_PYTHON }}
       - run: uv sync --all-extras
       - run: uv run python -m benchmarks.run --mode full
       - run: uv run python -m benchmarks.performance

@@ -11,12 +11,14 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.11"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ env.UV_PYTHON }}
       - name: Verify release tag
         if: github.event_name == 'push'
         env:
@@ -59,6 +61,8 @@ jobs:
   clean-install:
     needs: testpypi
     runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.11"
     strategy:
       fail-fast: false
       matrix:
@@ -72,7 +76,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ env.UV_PYTHON }}
       - name: Download and verify uploaded wheel
         env:
           RELEASE_TAG: ${{ github.ref_name }}

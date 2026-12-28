@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+env:
+  UV_PYTHON: "3.11"
+
 jobs:
   lint:
     name: Lint and types
@@ -21,7 +24,7 @@ jobs:
           enable-cache: true
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ env.UV_PYTHON }}
       - run: uv sync --all-extras
       - run: make lint
 
@@ -32,6 +35,8 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.13"]
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -39,8 +44,12 @@ jobs:
           enable-cache: true
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: ${{ env.UV_PYTHON }}
       - run: uv sync --all-extras
+      - name: Verify test interpreter
+        run: >-
+          uv run python -c "import os, sys; print(sys.version);
+          assert sys.version_info[:2] == tuple(map(int, os.environ['UV_PYTHON'].split('.')))"
       - run: make test
 
   bench:
@@ -53,7 +62,7 @@ jobs:
           enable-cache: true
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ env.UV_PYTHON }}
       - run: uv sync --all-extras
       - run: make bench
       - run: uv run python -m benchmarks.performance
@@ -70,7 +79,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ env.UV_PYTHON }}
       - run: uv build
       - run: uv venv .clean
       - name: Install and audit wheel with one backend

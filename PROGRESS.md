@@ -4,13 +4,14 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release (local corrections complete)
-**Micro-step:** 41 — complete locally
+**Micro-step:** 42 — complete locally
 **Branch:** `stage-3/release`
-**Last gate:** step 41: 961 tests, 92% coverage, 52 fast observations,
+**Last gate:** step 42 (Python 3.11.18): 961 tests, 92% coverage, 52 fast observations,
 false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 7.244. Both isolated 0.1.0 wheel installations
+determinism 1.000, max_s 6.658. Python 3.13.18 also passed 961 tests.
+Both isolated 0.1.0 wheel installations on Python 3.11
 passed. Step 37 full report at `fdea48f` remains the published benchmark.
-**Next turn:** step 42 — ensure CI selects the requested Python version.
+**Next turn:** push the corrected revision and verify hosted CI and nightly.
 
 ## Resume here
 
@@ -26,8 +27,13 @@ ANSI escapes inside option names. Step 41 corrected both; the targeted suite
 and full gate passed with the GitHub Actions environment flags enabled.
 The maintainer supplied both hosted pytest logs, confirming these exact two
 failures. Both jobs also reported Python 3.12.16 despite their 3.11 and 3.13
-matrix labels. Step 42 must correct interpreter selection and check the
-actual version before hosted validation of the corrected revision.
+matrix labels. Step 42 set `UV_PYTHON` explicitly across workflows and
+asserted the test interpreter. Both requested Python versions passed local
+tests and the 3.11 full gate passed on retry. The initial 3.11 run had one
+LK101 control return UNDETERMINED, which did not reproduce on retry.
+The corrected revision is ready for fast-forward integration. A dry-run push
+failed because this session lacked GitHub credentials. Hosted CI and nightly
+validation remain pending until an authenticated push.
 Trusted publisher registration and package-index publication remain pending.
 Stop before publication.
 
@@ -38,7 +44,7 @@ Stop before publication.
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted nightly green at `265c46d` | complete locally |
 | 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204, LK101 follow-up and LK205 complete locally; hosted CI unverified | complete locally |
-| 3 | CLI, docs, release 0.1.0 | step 41 gate green; corrected hosted CI pending | complete locally |
+| 3 | CLI, docs, release 0.1.0 | step 42 gate green on 3.11, tests green on 3.13; corrected hosted CI pending | complete locally |
 
 ## Stage 1 workflow
 
@@ -137,7 +143,7 @@ Each number is one micro-step and stops for review.
 | 39 | Clean-environment wheel checks (pandas-only and polars-only) | done (local) | 081d819 | [39](docs/learn/39-clean-wheel-checks.md) |
 | 40 | Verify integrated release CI and reproduce a local regression | done (red) | this commit | [40](docs/learn/40-hosted-release-validation.md) |
 | 41 | Restore Step 39 note word budget and make CLI help assertions color-independent; rerun gate | done (local) | this commit | [41](docs/learn/41-ci-test-regressions.md) |
-| 42 | Ensure CI uses the requested matrix Python version and verifies it | pending | — | — |
+| 42 | Explicitly select the requested Python version throughout CI, nightly and release workflows and verify the test matrix | done (local) | this commit | [42](docs/learn/42-ci-python-matrix.md) |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -157,7 +163,7 @@ learning note 36 and this tracker.
 
 - Hosted Nightly run [52280285009](https://github.com/shishir881/chrona/actions/runs/52280285009), attempt 2, passed full benchmarks and performance on Ubuntu, Windows and macOS for Stage 1 revision `265c46d`.
 - Hosted CI at `081d819`: lint/types, fast benchmark/performance and both clean installs passed. Step 41 corrected two locally reproduced test failures and passed the gate. Hosted CI and nightly validation of the corrected revision remain pending.
-- Both hosted test jobs ran Python 3.12.16 despite their matrix labels. Correct interpreter selection in step 42.
+- Both hosted test jobs ran Python 3.12.16 despite their matrix labels. Step 42 fixed selection and verified both endpoints locally. Push authentication and hosted verification remain pending.
 - Configure trusted publishers and release environments before publication.
 - ADR-004 strict exit handling is implemented and tested in step 33.
 - Ensure new Stage 2 recipes support full mode's regime builder and raise the
@@ -863,6 +869,24 @@ learning note 36 and this tracker.
   2 failed in each job) and revealed both jobs ran Python 3.12.16.
   Interpreter selection is tracked in step 42 for the next turn.
 
+### 42 — CI Python matrix (2026-12-28)
+
+- Set `UV_PYTHON` explicitly in CI, nightly and release jobs using uv,
+  with the test job deriving it from the matrix. Assert the interpreter
+  major and minor version before `make test`.
+- Fresh environments confirmed Python 3.11.18 and 3.13.18. First 3.11 gate:
+  1 failed, 960 passed in 231.68 s (LK101 trailing rolling control returned
+  UNDETERMINED). The isolated audit returned CLEAR; exact failure reason
+  unconfirmed. Retry: 961 passed in 200.82 s, coverage 92.19%, 52 observations,
+  false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
+  determinism 1.000, max_s 6.658. Python 3.13: 961 passed in 183.16 s,
+  coverage 92.19%.
+- Python 3.11 uninstrumented performance: pandas 26.847 s (25 s review flag),
+  polars 22.052 s; both below 30 s. Fresh 0.1.0 wheel and both independent
+  backend installations passed smoke checks. Strict docs build passed.
+- GitHub dry-run push returned `could not read Username for 'https://github.com':
+  terminal prompts disabled`. Authentication is required for hosted validation.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -930,3 +954,4 @@ learning note 36 and this tracker.
 | **Clean wheel check** | Install the distribution with one backend extra into a fresh environment and verify audit and CLI behavior. |
 | **Hosted validation** | GitHub Actions checks tied to the exact integrated revision, including tests, independent backend installations and nightly benchmarks. |
 | **ANSI escapes** | Terminal formatting sequences that can interrupt raw captured text without changing the visible CLI option names. |
+| **UV_PYTHON** | Explicit uv interpreter selection, overriding the repository's local `.python-version` pin in workflow jobs. |
