@@ -4,31 +4,24 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release (in progress)
-**Micro-step:** 37 — full-grid determinism follow-up in progress
+**Micro-step:** 37 — complete
 **Branch:** `stage-3/release`
-**Last gate:** step 36 (`make gate`): 957 tests, coverage 92.19%, 52 fast
+**Last gate:** step 37 (`make gate`): 960 tests, coverage 92.19%, 52 fast
 observations, false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 3.428. Notebook cells, panel demo, and synthetic
-and real-data river case studies verified on both backends.
-**Current full run:** 1872 observations at `9c2fb59`. All verdicts expected,
-zero false alarms, recall 1.000, undetermined 0.000, parity 1.000, max_s
-25.944. One nondeterministic LK101 observation (polars, h=7, daily, ten
-entities, seed=0, shift-negative-one leak) failed the 1.000 threshold.
-Initial failed report preserved in
-`benchmarks/results/gate-step37-full-initial-failed.json`.
+determinism 1.000, max_s 3.797. Full clean-revision report at `fdea48f`:
+1872 observations, all expected verdicts, full parity and determinism,
+zero errors, max_s 8.776. Dedicated 20k × 50: pandas 27.947 s (review
+flag), polars 21.700 s; both pass the 30 s cap.
+**Next turn:** say **next** for micro-step 38 — release packaging.
 
 ## Resume here
 
-Micro-step 37 full benchmark publication exposed one nonidentical repeated
-LK101 report. Twelve immediate reruns agreed; the first run did not retain
-the two JSON payloads. A separately reproduced timing-dependent depth
-planning defect is corrected in ADR-031. The harness now retains both JSON
-payloads on mismatch. Verify the corrected case, commit the correction and
-report generator to establish an exact audited revision, then rerun full
-publication. Complete the dedicated runtime cap and project
-gate; retain the initial failed result and never change thresholds. Write
-the learning note, update the tracker, commit and stop. Stage 2 is merged
-into local `main` at `09ecc84`; hosted CI remains unconfirmed.
+Execute micro-step 38 only: version 0.1.0 packaging, README, CHANGELOG,
+SECURITY, CONTRIBUTING, issue templates and the trusted-publishing
+workflow. Verify package/build metadata and release checks, run
+`make gate`, write the learning note, update the tracker, commit and stop
+before any PyPI publication. Stage 2 is merged into local `main` at
+`09ecc84`; hosted CI remains unconfirmed. Stage 3 steps 33–37 are complete.
 
 ## Stage map
 
@@ -37,7 +30,7 @@ into local `main` at `09ecc84`; hosted CI remains unconfirmed.
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted CI unverified | complete locally |
 | 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204, LK101 follow-up and LK205 complete locally; hosted CI unverified | complete locally |
-| 3 | CLI, docs, release 0.1.0 | steps 33–36 gate green; 37–39 pending | in progress |
+| 3 | CLI, docs, release 0.1.0 | steps 33–37 gate green; 38–39 pending | in progress |
 
 ## Stage 1 workflow
 
@@ -130,8 +123,8 @@ Each number is one micro-step and stops for review.
 | 33 | TOML-driven `chrona run`, config/data contract, strict exit codes, tests and docs | done | 6ede6ca | [33](docs/learn/33-cli-config.md) |
 | 34 | Report text polish and published `report-v1` JSON Schema with validation | done | daf831a | [34](docs/learn/34-report-schema.md) |
 | 35 | MkDocs Material docs site and API/CLI reference | done | 0670aa0 | [35](docs/learn/35-docs-site.md) |
-| 36 | Quickstart notebook, panel demo and river case study | done | this commit | [36](docs/learn/36-examples.md) |
-| 37 | Full benchmark publication and discovered LK101 determinism regression | in progress | — | — |
+| 36 | Quickstart notebook, panel demo and river case study | done | 9c2fb59 | [36](docs/learn/36-examples.md) |
+| 37 | Full benchmark publication and discovered LK101 determinism regression | done | fdea48f + this commit | [37](docs/learn/37-benchmark-publication.md) |
 | 38 | Version 0.1.0 packaging, community docs and trusted-publishing workflow | pending | — | — |
 | 39 | Clean-environment wheel checks (pandas-only and polars-only) | pending | — | — |
 
@@ -796,6 +789,19 @@ learning note 36 and this tracker.
   after correction; the mismatch-payload test passed independently.
 - This intra-step correction is committed before the full rerun to ensure
   benchmark provenance names the exact audited code revision.
+- After correction, six targeted benchmark repetitions of the identified
+  configuration returned LEAK with identical JSON. The clean-worktree
+  `make bench-report` rerun at `fdea48f` passed all 1872 observations:
+  false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
+  determinism 1.000, max_s 8.776. Both reports of every observation
+  satisfied the published schema. Retained the full JSON in
+  `benchmarks/results/gate-step37-full.json` and published
+  `docs/benchmark.md` with provenance and every observation.
+- Dedicated uninstrumented LK101 cap passed: pandas 27.947 s (25 s
+  review flag), polars 21.700 s, both below 30 s. Strict docs build
+  passed. `make gate`: 960 passed in 115.47 s, coverage 92.19%, 52
+  observations, false alarms 0, recall 1.000, undetermined 0.000,
+  parity 1.000, determinism 1.000, max_s 3.797.
 
 ## Glossary
 
@@ -859,3 +865,4 @@ learning note 36 and this tracker.
 | **Summary line** | Text report line with verdict counts in rank order, added above grouped findings. |
 | **Documentation build** | Strict MkDocs Material rendering of the public reference, detector pages, learning notes and downloadable schema. |
 | **Causal gap fill** | Bounded forward fill using the most recent available observation; the river example compares it with bidirectional linear interpolation. |
+| **Benchmark provenance** | Audited Git commit, initial worktree cleanliness and environment versions recorded before a full benchmark run. |

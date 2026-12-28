@@ -8,23 +8,42 @@ daily cadences, small and ten-entity panels, both backends and three seeds.
 
 ## Recorded local results
 
-At commit `daf831a` (step 34, 2026-12-26), the fast project gate recorded:
+The [full benchmark report](benchmark.md) audits commit
+`fdea48fdb5190352b83f00ecf6b9f30dc646809e` from a clean worktree.
+All eight detectors and 26 cases were evaluated across the full regime
+and seed grid.
 
-| Metric | Result |
+| Metric | Full result |
 |---|---:|
-| Tests passed | 957 |
-| Coverage | 92.19% |
-| Benchmark observations | 52 |
+| Benchmark observations | 1,872 |
+| Schema-validated report pairs | 1,872 |
+| Controls without CLEAR | 0 |
 | False alarms | 0 |
 | Leak recall | 100% |
 | Undetermined rate | 0% |
 | pandas / polars verdict parity | 100% |
 | Same-seed determinism | 100% |
-| Maximum case time | 7.014 s |
+| Maximum case time (two audits and validation) | 8.776 s |
 
-See the [step 34 evidence](learn/34-report-schema.md). These are local
-results. Hosted CI verification is pending. The complete release benchmark
-publication is scheduled for step 37.
+The initial full run failed the determinism gate on one LK101 observation.
+The follow-up eliminated a reproduced timing-dependent depth-probe plan
+and retained both report payloads for future mismatches. The exact
+original mismatch is unavailable. The subsequent full clean-worktree
+run passed every threshold; see [ADR-031](decisions.md#adr-031-deterministic-lk101-depth-planning-and-benchmark-mismatch-evidence).
+
+## Dedicated runtime check
+
+The uninstrumented LK101 20,000 × 50 check completed all nine perturbation
+trials and returned CLEAR on both backends.
+
+| Backend | Elapsed | Required |
+|---|---:|---:|
+| pandas | 27.947 s | < 30 s |
+| polars | 21.700 s | < 30 s |
+
+Both measurements pass the hard cap. The pandas result triggers the
+existing 25-second review flag. These are local measurements; hosted CI
+verification remains pending.
 
 ## Reproduce locally
 
@@ -32,7 +51,7 @@ From a development checkout:
 
 ```bash
 make gate
-make bench-full
+make bench-report
 uv run python -m benchmarks.performance
 ```
 

@@ -65,7 +65,9 @@ nav:
       - CLI: cli.md
       - Report schema: schema/README.md
       - Scope and limits: scope.md
-  - Validation: validation.md
+  - Validation:
+      - Overview: validation.md
+      - Full benchmark report: benchmark.md
   - FAQ: faq.md
   - Development:
       - Contracts: contracts.md
