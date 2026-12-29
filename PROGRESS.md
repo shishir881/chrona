@@ -3,38 +3,32 @@
 Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
-**Stage:** 3 — release (local corrections complete)
-**Micro-step:** 42 — complete locally
+**Stage:** 3 — release (hosted validation complete)
+**Micro-step:** 43 — complete (hosted validation and preflight)
 **Branch:** `stage-3/release`
-**Last gate:** step 42 (Python 3.11.18): 961 tests, 92% coverage, 52 fast observations,
+**Last gate:** step 43 (Python 3.11.18): 961 tests, 92% coverage, 52 fast observations,
 false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 6.658. Python 3.13.18 also passed 961 tests.
+determinism 1.000, max_s 3.052. Python 3.13.18 also passed 961 tests in step 42.
 Both isolated 0.1.0 wheel installations on Python 3.11
 passed. Step 37 full report at `fdea48f` remains the published benchmark.
-**Next turn:** push the corrected revision and verify hosted CI and nightly.
+**Next turn:** step 44 — configure release environments and pending trusted publishers; verify manual release build.
 
 ## Resume here
 
-All 39 planned implementation micro-steps and Stage 1 hardening are complete.
-Stage 3 is integrated into remote `main` at `081d819`. CI run
-[52299703539](https://github.com/shishir881/chrona/actions/runs/52299703539)
-passed lint/types, the fast benchmark and performance, and both backend
-clean installs. The Python 3.11 and 3.13 test jobs failed at `make test`.
-The local documentation test reproduced a failure: the Step 39 note had
-308 words, exceeding the 300-word maximum. With `CI=true` and
-`GITHUB_ACTIONS=true`, the CLI help assertion also failed because Rich inserts
-ANSI escapes inside option names. Step 41 corrected both; the targeted suite
-and full gate passed with the GitHub Actions environment flags enabled.
-The maintainer supplied both hosted pytest logs, confirming these exact two
-failures. Both jobs also reported Python 3.12.16 despite their 3.11 and 3.13
-matrix labels. Step 42 set `UV_PYTHON` explicitly across workflows and
-asserted the test interpreter. Both requested Python versions passed local
-tests and the 3.11 full gate passed on retry. The initial 3.11 run had one
-LK101 control return UNDETERMINED, which did not reproduce on retry.
-The corrected revision is ready for fast-forward integration. A dry-run push
-failed because this session lacked GitHub credentials. Hosted CI and nightly
-validation remain pending until an authenticated push.
-Trusted publisher registration and package-index publication remain pending.
+All planned implementation and release-correction micro-steps are complete.
+The corrected revision `a716974` is integrated into remote `main`.
+CI [52360721119](https://github.com/shishir881/chrona/actions/runs/52360721119)
+passed all six jobs, including both interpreter assertions. Nightly
+[52373954236](https://github.com/shishir881/chrona/actions/runs/52373954236)
+passed the full benchmark and performance checks on Ubuntu, Windows and
+macOS. Both hosted runs name the same corrected revision.
+
+Release preflight on 2026-12-29 found no published `chrona` project at the
+PyPI or TestPyPI JSON endpoints, no GitHub release environments, and no
+`v0.1.0` tag. Register pending trusted publishers and configure `testpypi`
+and `pypi` according to [the release procedure](docs/release.md). This needs
+the maintainer's authenticated accounts. A pending registration does not
+reserve the package name. Confirm the manual release build before tagging.
 Stop before publication.
 
 ## Stage map
@@ -44,7 +38,7 @@ Stop before publication.
 | 0 | foundation, fake LK000 | green | complete |
 | 1 | LK101, LK201, LK202 | local fast and revalidated full green; hosted nightly green at `265c46d` | complete locally |
 | 2 | LK102, LK103, LK203, LK204, LK205 | LK102, LK103, LK203, LK204, LK101 follow-up and LK205 complete locally; hosted CI unverified | complete locally |
-| 3 | CLI, docs, release 0.1.0 | step 42 gate green on 3.11, tests green on 3.13; corrected hosted CI pending | complete locally |
+| 3 | CLI, docs, release 0.1.0 | step 42 gate green on 3.11, tests green on 3.13; hosted CI and nightly green at `a716974` | implemented and hosted validated |
 
 ## Stage 1 workflow
 
@@ -143,7 +137,9 @@ Each number is one micro-step and stops for review.
 | 39 | Clean-environment wheel checks (pandas-only and polars-only) | done (local) | 081d819 | [39](docs/learn/39-clean-wheel-checks.md) |
 | 40 | Verify integrated release CI and reproduce a local regression | done (red) | this commit | [40](docs/learn/40-hosted-release-validation.md) |
 | 41 | Restore Step 39 note word budget and make CLI help assertions color-independent; rerun gate | done (local) | this commit | [41](docs/learn/41-ci-test-regressions.md) |
-| 42 | Explicitly select the requested Python version throughout CI, nightly and release workflows and verify the test matrix | done (local) | this commit | [42](docs/learn/42-ci-python-matrix.md) |
+| 42 | Explicitly select the requested Python version throughout CI, nightly and release workflows and verify the test matrix | done | a716974 | [42](docs/learn/42-ci-python-matrix.md) |
+| 43 | Confirm hosted CI and nightly on the integrated revision; check publication prerequisites | done | this commit | [43](docs/learn/43-hosted-release-preflight.md) |
+| 44 | Configure and verify release environments, pending trusted publishers and manual release build | pending (maintainer access) | — | — |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -162,9 +158,8 @@ learning note 36 and this tracker.
 ## Outstanding release work
 
 - Hosted Nightly run [52280285009](https://github.com/shishir881/chrona/actions/runs/52280285009), attempt 2, passed full benchmarks and performance on Ubuntu, Windows and macOS for Stage 1 revision `265c46d`.
-- Hosted CI at `081d819`: lint/types, fast benchmark/performance and both clean installs passed. Step 41 corrected two locally reproduced test failures and passed the gate. Hosted CI and nightly validation of the corrected revision remain pending.
-- Both hosted test jobs ran Python 3.12.16 despite their matrix labels. Step 42 fixed selection and verified both endpoints locally. Push authentication and hosted verification remain pending.
-- Configure trusted publishers and release environments before publication.
+- Hosted CI [52360721119](https://github.com/shishir881/chrona/actions/runs/52360721119) and Nightly [52373954236](https://github.com/shishir881/chrona/actions/runs/52373954236) passed on `a716974`.
+- Configure trusted publishers and release environments. Check manual dispatch of Release distributions, which builds without publishing. Await maintainer authorization before pushing a release tag.
 - ADR-004 strict exit handling is implemented and tested in step 33.
 - Ensure new Stage 2 recipes support full mode's regime builder and raise the
   observation minimum as the real case registry grows.
@@ -887,6 +882,20 @@ learning note 36 and this tracker.
 - GitHub dry-run push returned `could not read Username for 'https://github.com':
   terminal prompts disabled`. Authentication is required for hosted validation.
 
+### 43 — Hosted release preflight (2026-12-29)
+
+- Confirmed CI run 52360721119 at `a716974` passed all six jobs, including
+  both version assertions and both clean backend installations.
+- Nightly run 52373954236 at the same revision passed full benchmarks and
+  performance on Ubuntu (18 min), Windows (20 min) and macOS (60 min).
+- GitHub public API returned an empty environment list and 404 for
+  `v0.1.0`. PyPI and TestPyPI returned 404 for the `chrona` JSON endpoint.
+  No visible project is published; registration availability remains subject
+  to the package indexes. Maintainer account configuration is required.
+- `make gate` on Python 3.11.18: 961 passed in 95.37 s, coverage 92%, 52
+  observations, false alarms 0, recall 1.000, undetermined 0.000, parity
+  1.000, determinism 1.000, max_s 3.052. No publication attempted.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -955,3 +964,4 @@ learning note 36 and this tracker.
 | **Hosted validation** | GitHub Actions checks tied to the exact integrated revision, including tests, independent backend installations and nightly benchmarks. |
 | **ANSI escapes** | Terminal formatting sequences that can interrupt raw captured text without changing the visible CLI option names. |
 | **UV_PYTHON** | Explicit uv interpreter selection, overriding the repository's local `.python-version` pin in workflow jobs. |
+| **Pending trusted publisher** | Account-scoped registration that creates a new index project on the first successful authorized upload. |

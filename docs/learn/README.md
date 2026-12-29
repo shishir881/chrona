@@ -94,3 +94,4 @@ The repository root's `PROGRESS.md` records completed commits and the next step.
 - [40 — Hosted release validation](40-hosted-release-validation.md)
 - [41 — CI test regressions](41-ci-test-regressions.md)
 - [42 — CI Python matrix](42-ci-python-matrix.md)
+- [43 — Hosted release preflight](43-hosted-release-preflight.md)
