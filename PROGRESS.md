@@ -3,33 +3,30 @@
 Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
-**Stage:** 3 — release (hosted validation complete)
-**Micro-step:** 43 — complete (hosted validation and preflight)
+**Stage:** 3 — release and real-data validation
+**Micro-step:** 45 — complete (real station validation; full-scale follow-up pending)
 **Branch:** `stage-3/release`
-**Last gate:** step 43 (Python 3.11.18): 961 tests, 92% coverage, 52 fast observations,
-false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
-determinism 1.000, max_s 3.052. Python 3.13.18 also passed 961 tests in step 42.
-Both isolated 0.1.0 wheel installations on Python 3.11
-passed. Step 37 full report at `fdea48f` remains the published benchmark.
-**Next turn:** step 44 — configure release environments and pending trusted publishers; verify manual release build.
+**Last gate:** step 45 retry (Python 3.12.3): 961 tests, 92.19% coverage,
+52 fast observations, false alarms 0, recall 1.000, undetermined 0.000,
+parity 1.000, determinism 1.000, max_s 7.294. The first gate failed parity
+and determinism due to one transient LK101 timeout; both attempts are recorded.
+Step 37 full report at `fdea48f` remains the published benchmark.
+**Next turn:** step 46 — investigate full-scale timeout, clock behavior,
+repeatability and integrated gap measurement.
 
 ## Resume here
 
-All planned implementation and release-correction micro-steps are complete.
-The corrected revision `a716974` is integrated into remote `main`.
-CI [52360721119](https://github.com/shishir881/chrona/actions/runs/52360721119)
-passed all six jobs, including both interpreter assertions. Nightly
-[52373954236](https://github.com/shishir881/chrona/actions/runs/52373954236)
-passed the full benchmark and performance checks on Ubuntu, Windows and
-macOS. Both hosted runs name the same corrected revision.
-
-Release preflight on 2026-12-29 found no published `chrona` project at the
-PyPI or TestPyPI JSON endpoints, no GitHub release environments, and no
-`v0.1.0` tag. Register pending trusted publishers and configure `testpypi`
-and `pypi` according to [the release procedure](docs/release.md). This needs
-the maintainer's authenticated accounts. A pending registration does not
-reserve the package name. Confirm the manual release build before tagging.
-Stop before publication.
+The maintainer reports that 0.1.0 is live on PyPI. Step 44 release account
+configuration and the hosted manual build remain independently unverified.
+Step 45 validated the complete station-594 grid and original notebook split
+and scaler. All 22 canonical audit reports, processed CSV, plots and summaries
+are available locally in `local-results/station-594/full-validation/`.
+Both backends proved interpolation leakage inside the actual held-out test
+partition. A full Polars retry measured a 102-step (17-hour) look-ahead depth
+lower bound. Full pandas forward fill timed out, even at a larger budget.
+The initial fast gate also returned an early timeout and passed on retry.
+Investigate worker timeout accounting and full-series repeatability, then
+run the integrated LK101/LK202 audit on the notebook split. This is step 46.
 
 ## Stage map
 
@@ -139,7 +136,10 @@ Each number is one micro-step and stops for review.
 | 41 | Restore Step 39 note word budget and make CLI help assertions color-independent; rerun gate | done (local) | this commit | [41](docs/learn/41-ci-test-regressions.md) |
 | 42 | Explicitly select the requested Python version throughout CI, nightly and release workflows and verify the test matrix | done | a716974 | [42](docs/learn/42-ci-python-matrix.md) |
 | 43 | Confirm hosted CI and nightly on the integrated revision; check publication prerequisites | done | this commit | [43](docs/learn/43-hosted-release-preflight.md) |
-| 44 | Configure and verify release environments, pending trusted publishers and manual release build | pending (maintainer access) | — | — |
+| 44 | Configure and verify release environments, pending trusted publishers and manual release build | publication reported by maintainer; configuration unverified | — | — |
+| 45 | Full station-594 preprocessing, notebook split/scaler and real-data report artifacts | done (gate passed on retry; limitations recorded) | this commit | [45](docs/learn/45-real-station-validation.md) |
+| 46 | Investigate worker timeout clock behavior, full-series LK101 repeatability and integrated LK101/LK202 on notebook split | pending | — | — |
+| 47 | Additional real-data scenarios including station panels, lag availability and controls | pending | — | — |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -159,7 +159,7 @@ learning note 36 and this tracker.
 
 - Hosted Nightly run [52280285009](https://github.com/shishir881/chrona/actions/runs/52280285009), attempt 2, passed full benchmarks and performance on Ubuntu, Windows and macOS for Stage 1 revision `265c46d`.
 - Hosted CI [52360721119](https://github.com/shishir881/chrona/actions/runs/52360721119) and Nightly [52373954236](https://github.com/shishir881/chrona/actions/runs/52373954236) passed on `a716974`.
-- Configure trusted publishers and release environments. Check manual dispatch of Release distributions, which builds without publishing. Await maintainer authorization before pushing a release tag.
+- Maintainer reports 0.1.0 published. Independent verification of trusted publishers, environment configuration and the hosted manual build remains outstanding.
 - ADR-004 strict exit handling is implemented and tested in step 33.
 - Ensure new Stage 2 recipes support full mode's regime builder and raise the
   observation minimum as the real case registry grows.
@@ -896,6 +896,46 @@ learning note 36 and this tracker.
   observations, false alarms 0, recall 1.000, undetermined 0.000, parity
   1.000, determinism 1.000, max_s 3.052. No publication attempted.
 
+
+### 45 — Real station validation (2026-12-29)
+
+- Maintainer reports 0.1.0 published. Source under test matches every Python
+  module in the locally built 0.1.0 wheel. The published artifact itself
+  was not downloaded in this step.
+- Reproduced all 179,499 station-594 ten-minute bins, with 7,934 missing
+  before interpolation/forward fill and 6,589 after either fill. The
+  notebook's strictly longer-than-36 chunks produced 52 training and six
+  test chunks with 118,896/52,947 fitted levels and 117,024/52,731 forecast
+  origins. The actual 7h20m split gap passed the horizon-only LK202 check.
+  Both backends confirmed the original train-only scaler, LK201 and LK204;
+  deliberately all-data-fitted scalers and reversed splits produced LEAK.
+- Both backends proved LK101 LEAK for linear interpolation and CLEAR for
+  forward fill in the selected original window and a held-out test window.
+  The latter covers 2024-11-12 23:10 to 2024-11-13 15:00, with a proved
+  affected origin at 07:00 on November 13 and one-step depth lower bound.
+- Full pandas interpolation proved LEAK at 2024-02-21 13:40, cutoff 14:50,
+  but depth measurement timed out. Full Polars interpolation initially
+  timed out and its 180 s retry reproduced the witness with depth lower
+  bound 102 (17h). Full Polars forward fill completed CLEAR; pandas forward
+  fill remained UNDETERMINED after the 180 s retry. The latter reported an
+  original-transform timeout despite a measured total duration of 21.37 s.
+- The 22 local JSON audit reports passed the report-v1 schema and canonical
+  serialization round-trip. Local CSV, plots, witness replay and reports
+  are in `local-results/station-594/full-validation/` and excluded from
+  the commit. The 17h depth lower bound implies a 17h10m required gap under
+  LK202's formula, exceeding the original 7h20m gap; the combined detector
+  replay is tracked as step 46.
+- Initial gate: 961 passed in 196.58 s, coverage 92.19%, 52 observations,
+  false alarms 0, recall 0.962, undetermined 0.019, parity 0.962,
+  determinism 0.981, max_s 9.945. Failed parity and determinism: pandas
+  `lk101-shift-neg1-leak` first returned `code_timeout` for the original
+  transform and then LEAK. Both report payloads retained locally. Installed
+  joblib uses `time.time()` for callback timeout accounting; observed host
+  wall-clock jumps are a possible explanation for early timeouts, not yet
+  confirmed. Retry gate passed with 961 tests in 193.42 s, coverage 92.19%,
+  52 observations, false alarms 0, recall 1.000, undetermined 0.000, parity
+  1.000, determinism 1.000, max_s 7.294. No threshold was modified.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -965,3 +1005,4 @@ learning note 36 and this tracker.
 | **ANSI escapes** | Terminal formatting sequences that can interrupt raw captured text without changing the visible CLI option names. |
 | **UV_PYTHON** | Explicit uv interpreter selection, overriding the repository's local `.python-version` pin in workflow jobs. |
 | **Pending trusted publisher** | Account-scoped registration that creates a new index project on the first successful authorized upload. |
+| **Held-out forecast origin** | Timestamp of the last observation in a history window assigned to the notebook test partition. |

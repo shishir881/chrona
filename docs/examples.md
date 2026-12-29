@@ -104,3 +104,61 @@ The case study audits the gap-filling feature transform. The original
 notebook's 3-D LSTM windows and model training are outside Chrona v0.1's
 tabular claim. The example does not establish forecast accuracy or the
 absence of every leakage mechanism in the original project.
+
+### Full station workflow and report exports
+
+With both dataframe extras installed, the real-data validation example
+reproduces the original notebook's linear interpolation, continuous chunks
+longer than 36 rows, chronological 90/10 chunk split and train-only MinMax
+scaler. It also compares forward fill and deliberate leaking controls, and
+attempts LK101 on the complete resampled series with a 60-second budget.
+
+```bash
+python examples/river_validation.py --csv /path/to/station.csv \
+  --output local-results/station-594/full-validation
+```
+
+The output directory contains `processed-full.csv` (both fills, chunk and
+partition assignments, normalized levels, forecast origins and next-step
+levels), `preprocessing-summary.json`, `scenario-summary.csv`, and canonical
+JSON and human-readable text reports for each backend and scenario. The
+original split is based on eligible forecast origins; the scaler audit uses
+all included levels, matching the notebook's fit inputs. LK202 in the split
+scenario checks the horizon alone because there is no measured depth in
+that report. The complete-series LK101 run uses the ordinary sampled cutoffs,
+whereas the selected gap window intentionally puts a real missing reading
+at one cutoff. These are separate audit inputs.
+
+On the supplied station-594 CSV, 179,499 bins become 58 retained chunks,
+52 for training and six for testing. The resulting 117,024 train origins
+and 52,731 test origins are separated by 7 hours 20 minutes. Both backends
+confirmed the train-only scaler, chronological order, horizon-only gap and
+exact-duplicate check as CLEAR. Both detected the intentionally all-data
+fitted scaler and reversed split as LEAK.
+
+The full pandas interpolation audit also proved a leak at
+`2024-02-21T13:40:00` with cutoff `2024-02-21T14:50:00`. The actual next
+observed reading was at `2024-02-22T06:40:00`. Linear interpolation with
+`limit=6` can fill the first six values in a longer missing interval using
+that later reading. The audit's depth measurement timed out; the proven
+feature dependency remains LEAK. At the default budget the full pandas
+forward-fill and Polars interpolation runs returned UNDETERMINED with
+`code_timeout`, while the Polars forward-fill audit completed as CLEAR.
+The full-scale timeouts require further investigation. The selected real
+gap window reported LEAK and CLEAR respectively on both backends.
+
+A retry with `--budget 180` for the full Polars interpolation scenario
+reproduced the same affected timestamp and cutoff and measured a depth
+lower bound of 102 ten-minute intervals (17 hours). The full pandas
+forward-fill retry remained UNDETERMINED, reporting a worker timeout.
+The complete-series budget and backend repeatability are open validation
+issues. A combined LK101/LK202 replay with the actual split is also pending.
+
+A supplementary audit selected the first isolated short gap after the
+first test chunk started. Every row of the selected 96-row window
+(2024-11-12 23:10 to 2024-11-13 15:00 NPT) belongs to the held-out test
+partition; the missing observation is an eligible forecast origin.
+Both backends proved LEAK at `2024-11-13T07:00:00` for interpolation and
+CLEAR for forward fill. The interpolation uses the 07:10 reading, and
+LK101 measured a one-step depth lower bound. This demonstrates leakage in
+an actual held-out evaluation period.
