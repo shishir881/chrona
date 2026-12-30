@@ -25,6 +25,7 @@ from chrona.detectors._split_common import (
     json_time,
     precheck,
     split_scopes,
+    split_times,
     undetermined,
 )
 from chrona.detectors.registry import register
@@ -56,7 +57,7 @@ class SplitOrderDetector:
         frame = ctx.frame
         height = frame.height()
         assert ctx.split is not None  # guarded by precheck()
-        times = frame.column(ctx.time)
+        times = split_times(ctx)
         entities = frame.column(ctx.entity) if ctx.entity is not None else [None] * height
         scopes = split_scopes(ctx, entities)
 

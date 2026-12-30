@@ -24,13 +24,14 @@ from typing import Any, ClassVar, Final
 
 from pydantic import JsonValue
 
-from chrona.backends._common import freeze, is_missing
+from chrona.backends._common import TemporalPoint, freeze, is_missing
 from chrona.context import AuditContext
 from chrona.detectors._split_common import (
     json_key,
     json_time,
     precheck,
     split_scopes,
+    split_times,
     undetermined,
 )
 from chrona.detectors.registry import register
@@ -48,7 +49,15 @@ def _normalize_gap(value: Any) -> Any:
     return value
 
 
-def _encode_gap(value: Any) -> JsonValue:
+def _time_difference(end: Any, start: Any) -> Any:
+    if isinstance(end, TemporalPoint) and isinstance(start, TemporalPoint):
+        return end.nanoseconds - start.nanoseconds
+    return end - start
+
+
+def _encode_gap(value: Any, *, nanoseconds: bool) -> JsonValue:
+    if nanoseconds:
+        return f"{value}ns"
     if isinstance(value, timedelta):
         return str(_normalize_gap(value))
     if isinstance(value, bool | int | str):
@@ -83,7 +92,7 @@ def _infer_step(values: list[Any]) -> Any | None:
     step: Any | None = None
     for previous, current in pairwise(ordered):
         try:
-            diff = current - previous
+            diff = _time_difference(current, previous)
             if not _is_positive(diff):
                 continue
             if step is None or diff < step:
@@ -104,7 +113,9 @@ def _scope_axis(
     return [value for value, entity in zip(times, entities, strict=True) if freeze(entity) == key]
 
 
-def _describe_gap(value: Any) -> str:
+def _describe_gap(value: Any, *, nanoseconds: bool) -> str:
+    if nanoseconds:
+        return f"{value}ns"
     if isinstance(value, timedelta):
         return str(_normalize_gap(value))
     if isinstance(value, float) and not math.isfinite(value):
@@ -160,7 +171,8 @@ class GapDetector:
         frame = ctx.frame
         height = frame.height()
         assert ctx.split is not None  # guarded by precheck()
-        times = frame.column(ctx.time)
+        times = split_times(ctx)
+        nanoseconds = any(isinstance(value, TemporalPoint) for value in times)
         entities = frame.column(ctx.entity) if ctx.entity is not None else [None] * height
         scopes = split_scopes(ctx, entities)
         global_step = _infer_step(times)
@@ -185,7 +197,7 @@ class GapDetector:
             try:
                 latest_train = max(train_times)
                 earliest_test = min(test_times)
-                measured = _normalize_gap(earliest_test - latest_train)
+                measured = _normalize_gap(_time_difference(earliest_test, latest_train))
             except TypeError:
                 unorderable = True
                 continue
@@ -233,14 +245,14 @@ class GapDetector:
                 "scope": "global" if label is None else "entity",
                 "train_time": json_time(latest_train),
                 "test_time": json_time(earliest_test),
-                "measured_gap": _encode_gap(measured),
-                "required_gap": _encode_gap(required),
+                "measured_gap": _encode_gap(measured, nanoseconds=nanoseconds),
+                "required_gap": _encode_gap(required, nanoseconds=nanoseconds),
                 "required_steps": required_steps,
                 "horizon": ctx.horizon,
                 "depth": depth,
                 "depth_measured": depth_measured,
                 "depth_is_lower_bound": incomplete,
-                "step": _encode_gap(step),
+                "step": _encode_gap(step, nanoseconds=nanoseconds),
                 "train_rows": train_count,
                 "test_rows": test_count,
                 "violations": len(violations),
@@ -248,8 +260,9 @@ class GapDetector:
             if label is not None:
                 details["entity"] = json_key(label)
             message = (
-                f"measured gap {_describe_gap(measured)} < required gap "
-                f"{_describe_gap(required)} (horizon {ctx.horizon} + depth {depth})"
+                f"measured gap {_describe_gap(measured, nanoseconds=nanoseconds)} < required gap "
+                f"{_describe_gap(required, nanoseconds=nanoseconds)} "
+                f"(horizon {ctx.horizon} + depth {depth})"
             )
             if not depth_measured:
                 message += "; look-ahead depth was not measured (assumed 0)"
@@ -321,8 +334,9 @@ class GapDetector:
             title="Gap between train and test meets the requirement",
             message=(
                 f"checked {len(scopes)} scope(s); smallest gap "
-                f"{_describe_gap(worst[1])} >= required gap "
-                f"{_describe_gap(worst[2])} (horizon {ctx.horizon} + depth {depth}); "
+                f"{_describe_gap(worst[1], nanoseconds=nanoseconds)} >= required gap "
+                f"{_describe_gap(worst[2], nanoseconds=nanoseconds)} "
+                f"(horizon {ctx.horizon} + depth {depth}); "
                 f"{depth_note}"
             ),
             columns=(ctx.time,),

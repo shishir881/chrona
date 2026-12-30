@@ -816,3 +816,27 @@ temporal axis and cutoff govern each perturbation and the corresponding
 depth probe. A separate eight-row split reproduction exposes a remaining
 nanosecond precision defect in LK201/LK202, with Polars reporting a false
 LEAK for an ordered split. Step 50 tracks that release blocker.
+
+---
+
+## ADR-035 — Exact native ordering and embargo gaps
+
+**Context.** An ordered eight-row split with consecutive nanosecond origins
+produced LK201 false LEAK on Polars and an unresolvable LK202 step on both
+backends. A second fixture with 1,500 ns cadence and a 2,500 ns measured gap
+incorrectly satisfied a two-step embargo after the durations were rounded.
+
+**Decision.** Read native time points in LK201 and LK202 through the same
+frame adapter used for LK101. When the native axis contains sub-microsecond
+ticks, infer cadence and compute measured and required gaps using integer
+nanoseconds. Keep duplicate exclusion, entity scoping, global cadence
+fallback and incomplete-depth rules. Encode precise gaps as signed integer
+nanosecond strings and use the original exact time points in evidence.
+Ordinary time-axis and numeric evidence representations retain their
+established formats.
+
+**Consequences.** The order check distinguishes adjacent nanosecond origins,
+including equality as a leak. LK202 differentiates a 2,500 ns gap from a
+3,000 ns requirement, and a one-step horizon plus LK101's measured one-step
+depth requires two native steps. Missing timestamps remain undecidable.
+No release gate threshold changes.

@@ -9,10 +9,17 @@ from typing import Any, Final
 from pydantic import JsonValue
 
 from chrona.backends._common import freeze, is_missing
+from chrona.backends.frames import Frame
 from chrona.context import AuditContext
 from chrona.report import Finding, Reason, Verdict
 
 TIME_KINDS: Final = frozenset({"numeric", "datetime", "date", "duration"})
+
+
+def split_times(ctx: AuditContext) -> list[Any]:
+    """Read split timestamps without discarding native sub-microsecond ticks."""
+    frame = ctx.frame
+    return frame.time_values(ctx.time) if isinstance(frame, Frame) else frame.column(ctx.time)
 
 
 def json_time(value: Any) -> JsonValue:
