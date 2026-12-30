@@ -21,7 +21,7 @@ from typing import Any, ClassVar, Final, cast
 
 from pydantic import JsonValue
 
-from chrona.backends._common import FrameError, freeze, is_missing
+from chrona.backends._common import FrameError, TemporalPoint, freeze, is_missing
 from chrona.backends.frames import Frame, fingerprints_equal
 from chrona.context import AuditContext, FrameLike
 from chrona.detectors._split_common import (
@@ -122,7 +122,11 @@ def _rows_through_cutoff(
             if not native_positions:
                 return None, "no output rows at or before the cutoff"
             return frame.take(native_positions), None
-    times = frame.column(time_column)
+    times = (
+        frame.time_values(time_column, exact=isinstance(cutoff, TemporalPoint))
+        if isinstance(frame, Frame)
+        else frame.column(time_column)
+    )
     entities = frame.column(entity_column) if entity_column is not None else [None] * len(times)
     entity_key = freeze(cutoff_entity)
     positions: list[int] = []
@@ -156,7 +160,11 @@ def _future_times(
     entity_value: Any,
     after: Any,
 ) -> tuple[tuple[Any, ...], str | None]:
-    times = frame.column(time_column)
+    times = (
+        frame.time_values(time_column, exact=isinstance(after, TemporalPoint))
+        if isinstance(frame, Frame)
+        else frame.column(time_column)
+    )
     entities = frame.column(entity_column) if entity_column is not None else [None] * len(times)
     entity_key = freeze(entity_value)
     seen: set[Any] = set()
@@ -199,7 +207,11 @@ def _row_at_key(
             if native_positions:
                 return frame.take(native_positions[:1]), None
             return None, f"output row for timestamp {time_value!r} was not found"
-    times = frame.column(time_column)
+    times = (
+        frame.time_values(time_column, exact=isinstance(time_value, TemporalPoint))
+        if isinstance(frame, Frame)
+        else frame.column(time_column)
+    )
     entities = frame.column(entity_column) if entity_column is not None else [None] * len(times)
     time_key = freeze(time_value)
     entity_key = freeze(entity_value)
@@ -511,7 +523,11 @@ class LookaheadDetector:
                 break
             assert comparison.first_index is not None and comparison.first_column is not None
             first_index = comparison.first_index
-            first_time = left_slice.column(ctx.time)[first_index]
+            first_time = (
+                left_slice.time_values(ctx.time, exact=isinstance(trial.cutoff, TemporalPoint))
+                if isinstance(left_slice, Frame)
+                else left_slice.column(ctx.time)
+            )[first_index]
             first_entity = (
                 left_slice.column(ctx.entity)[first_index] if ctx.entity is not None else None
             )

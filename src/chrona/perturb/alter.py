@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final, Literal, cast
 
-from chrona.backends._common import freeze, is_missing
+from chrona.backends._common import TemporalPoint, freeze, is_missing
 from chrona.backends.frames import Frame
 from chrona.context import FrameLike
 from chrona.perturb.cutoffs import CutoffSpec
@@ -74,10 +74,11 @@ def alter_at_cutoffs(
     trials: list[AlterationTrial] = []
     trial_index = 0
     for spec in cutoff_list:
-        cutoff_map = {spec.entity: spec.time}
+        cutoff = frame.time_cutoff(time, spec.time) if isinstance(frame, Frame) else spec.time
+        cutoff_map = {spec.entity: cutoff}
         positions = []
         native_positions = (
-            frame.time_positions(time, spec.time, "after")
+            frame.time_positions(time, cutoff, "after")
             if preserve_schema
             and entity is None
             and spec.entity is None
@@ -87,14 +88,18 @@ def alter_at_cutoffs(
         if native_positions is not None:
             positions = native_positions
         elif preserve_schema:
-            times = frame.column(time)
+            times = (
+                frame.time_values(time, exact=isinstance(cutoff, TemporalPoint))
+                if isinstance(frame, Frame)
+                else frame.column(time)
+            )
             entities = frame.column(entity) if entity is not None else [None] * len(times)
             positions = [
                 i
                 for i, (stamp, group) in enumerate(zip(times, entities, strict=True))
                 if (entity is None or freeze(group) == freeze(spec.entity))
                 and not is_missing(stamp)
-                and bool(stamp > spec.time)
+                and bool(stamp > cutoff)
             ]
         for mode in ordered_modes:
             trial_seed = seed + trial_index
@@ -120,7 +125,7 @@ def alter_at_cutoffs(
                 AlterationTrial(
                     frame=altered,
                     entity=spec.entity,
-                    cutoff=spec.time,
+                    cutoff=cutoff,
                     quantile=spec.quantile,
                     mode=mode,
                     seed=trial_seed,

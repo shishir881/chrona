@@ -274,8 +274,7 @@ def test_native_time_positions_and_alignment(backend: str) -> None:
         duplicated.key_align(duplicated, ["t"])
 
 
-@pytest.mark.filterwarnings("ignore:Discarding nonzero nanoseconds")
-def test_submicrosecond_datetime_uses_scalar_fallback() -> None:
+def test_submicrosecond_datetime_keys_remain_distinct() -> None:
     import pandas as pd
     import polars as pl
 
@@ -284,11 +283,13 @@ def test_submicrosecond_datetime_uses_scalar_fallback() -> None:
     pandas = Frame(pd.DataFrame({"t": pd.to_datetime(ticks, unit="ns")}))
     polars = Frame(pl.DataFrame({"t": pl.Series(ticks).cast(pl.Datetime("ns"))}))
     for frame in (pandas, polars):
-        assert frame.time_positions("t", start, "before") is None
-        # Do not skip the existing uniqueness check on keys that collapse
-        # when converted to Python datetimes at microsecond precision.
+        assert frame.time_positions("t", start, "before") == [0]
+        assert frame.time_positions("t", start, "after") == [1]
+        _, aligned = frame.key_align(frame.take([1, 0]), ["t"])
+        assert aligned.exact_column_keys("t") == frame.exact_column_keys("t")
+        duplicated = frame.take([0, 0])
         with pytest.raises(AlignmentError, match="duplicate keys"):
-            frame.key_align(frame, ["t"])
+            duplicated.key_align(duplicated, ["t"])
 
 
 @pytest.mark.parametrize("backend", ["pandas", "polars"])
@@ -344,3 +345,28 @@ def test_repeated_native_output_equality_preserves_fingerprint(backend: str) -> 
     ]
     for b in candidates:
         assert fingerprints_equal(a, b) == (canonical_fingerprint(a) == canonical_fingerprint(b))
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+def test_native_temporal_feature_difference_and_repeat(backend: str) -> None:
+    import pandas as pd
+    import polars as pl
+
+    from chrona.backends.frames import fingerprints_equal
+    from chrona.perturb import compare_outputs
+
+    start = pd.Timestamp("2024-01-01").value
+    a_ticks = [start, start + 1]
+    b_ticks = [start + 1, start + 1]
+    if backend == "pandas":
+        a = pd.DataFrame({"t": [0, 1], "feature": pd.to_datetime(a_ticks, unit="ns")})
+        b = pd.DataFrame({"t": [0, 1], "feature": pd.to_datetime(b_ticks, unit="ns")})
+    else:
+        a = pl.DataFrame({"t": [0, 1], "feature": pl.Series(a_ticks).cast(pl.Datetime("ns"))})
+        b = pl.DataFrame({"t": [0, 1], "feature": pl.Series(b_ticks).cast(pl.Datetime("ns"))})
+    assert fingerprints_equal(a, Frame(a).take([0, 1]).to_native())
+    assert not fingerprints_equal(a, b)
+    result = compare_outputs(a, b, keys=["t"])
+    assert result.alignable and not result.equal
+    assert result.first_index == 0
+    assert result.first_column == "feature"

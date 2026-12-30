@@ -4,34 +4,33 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 48 — complete (full-series performance; precision blocker found)
+**Micro-step:** 49 — complete (native temporal key fidelity)
 **Branch:** `stage-3/release`
-**Last gate:** step 48 final (Python 3.12.3): 977 tests, 92.04% coverage,
+**Last gate:** step 49 (Python 3.12.3): 991 tests, 92.01% coverage,
 52 fast observations, false alarms 0, recall 1.000, undetermined 0.000,
-parity 1.000, determinism 1.000, max_s 4.517. Dedicated 20k × 50
-performance: pandas 22.993 s, polars 22.006 s. Step 37 full report at
+parity 1.000, determinism 1.000, max_s 4.356. Dedicated 20k × 50
+performance: pandas 21.192 s, polars 18.894 s. Step 37 full report at
 `fdea48f` remains the published benchmark.
-**Next turn:** step 49 — correct LK101 native sub-microsecond time-key
-fidelity before release.
+**Next turn:** step 50 — correct native sub-microsecond split ordering
+and gap inference before release.
 
 ## Resume here
 
-Step 48 profiled and optimized native alignment, comparison, repeat checks
-and global time masks. Full station-594 integrated audits now complete at
-the default 60-second budget (pandas linear 35.021/31.163 s, polars
-27.745/25.879 s), preserving all earlier findings, evidence and depth.
-Full station-665 audits (372,111 rows) also completed with causal CLEAR and
-deliberate next-row LEAK on both backends. All 12 reports pass the schema;
-outputs remain ignored and available at `local-results/performance-step48/`.
+Step 49 corrected LK101's one-nanosecond output-key rewrite false CLEAR
+and dense nanosecond time axes. The red/green regressions cover both
+backends. The full gate and performance cap passed. Four full station-594
+integrated audits completed under the default budget with byte-identical
+JSON compared with step 48. Results are available in the ignored directory
+`local-results/precision-step49/default-budget/`.
 
-**Release blocker:** LK101's legacy scalar fallback can incorrectly accept
-an output timestamp rewritten by one nanosecond. Both the archived baseline
-and optimized source returned CLEAR on a 24-row pandas reproduction where
-row keys changed. Evidence and a runnable reproduction are in
-`local-results/performance-step48/precision-repro.py` and
-`precision-reproduction.log`. Step 49 must establish exact native key
-fidelity for sub-microsecond axes/outputs and prevent false CLEAR across
-both backends. Reproduce with red tests before correcting the detector.
+**Release blocker:** the separate eight-row split reproduction found LK201
+reports a false LEAK for an honestly ordered Polars nanosecond axis, and
+LK202 cannot infer the positive one-nanosecond step on either backend.
+Run `local-results/precision-step49/split-precision-repro.py` to reproduce.
+Step 50 must add red regressions and preserve exact timestamp ordering,
+cadence, measured gaps and evidence in those detectors, including the
+integration with LK101 depth. Do not publish the current changes until this
+blocker is resolved and validated.
 
 ## Stage map
 
@@ -146,7 +145,8 @@ Each number is one micro-step and stops for review.
 | 46 | Investigate worker timeout clock behavior, full-series LK101 repeatability and integrated LK101/LK202 on notebook split | done (gate and real replay green) | this commit | [46](docs/learn/46-integrated-river-validation.md) |
 | 47 | Additional real-data scenarios including station panels, lag availability and controls | done (gate and real-data scenarios passed) | this commit | [47](docs/learn/47-real-station-panel.md) |
 | 48 | Investigate full-series runtime and default-budget experience on realistic workloads | done (gate and real replay passed; precision follow-up) | this commit | [48](docs/learn/48-full-series-performance.md) |
-| 49 | Correct LK101 sub-microsecond time-key fidelity after reproduced false CLEAR | pending (release blocker) | — | — |
+| 49 | Correct LK101 sub-microsecond time-key fidelity after reproduced false CLEAR | done (gate and real replay green) | this commit | [49](docs/learn/49-native-time-precision.md) |
+| 50 | Preserve native time precision in LK201 split ordering and LK202 gap inference | pending (release blocker) | — | — |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -1063,6 +1063,32 @@ learning note 36 and this tracker.
   observations, false alarms 0, recall 1.000, undetermined 0.000, parity
   1.000, determinism 1.000, max_s 4.517. No gate threshold changed.
 
+### 49 — Exact native time keys (2026-12-30)
+
+- Reproduced six failing LK101 cases on pandas and Polars. A one-nanosecond
+  output-key rewrite returned false CLEAR; 24 distinct nanosecond origins
+  collapsed into duplicate scalar keys. All six regressions passed after
+  correcting native temporal alignment and cutoff selection.
+- Temporal feature comparison and repeated output checks now use exact
+  temporal keys. Dense axes retain native ticks through window selection,
+  affected-row lookup and depth probing. Added reordered-output, altered-key,
+  timezone-aware panel, duration and temporal-feature cases. Targeted suite:
+  158 passed in 24.63 s. Strict docs build passed in 9.10 s.
+- Four full station-594 integrated audits (179,499 rows, 60 s budget):
+  pandas linear 43.417 s and causal 15.750 s; polars linear 34.056 s and
+  causal 12.210 s. Linear LK101/LK202 LEAK, depth 102; causal both CLEAR.
+  All four schema-valid reports are byte-identical to step 48, including
+  evidence. Outputs: `local-results/precision-step49/default-budget/`.
+- A separate eight-row chronological split with consecutive 1 ns timestamps
+  reproduced LK201 false LEAK on Polars (pandas CLEAR) and LK202
+  UNDETERMINED on both despite a positive one-step gap. Reproduction and
+  actual JSON are stored in `local-results/precision-step49/split-precision-repro.py`
+  and `split-precision-repro.log`. Step 50 tracks this release blocker.
+- `make gate`: 991 passed in 206.32 s, coverage 92.01%, 52 observations,
+  false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
+  determinism 1.000, max_s 4.356. Dedicated 20k × 50 performance:
+  pandas 21.192 s, polars 18.894 s. No threshold changed.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -1136,3 +1162,4 @@ learning note 36 and this tracker.
 | **Elapsed-time worker wait** | Isolated loky future wait bounded by elapsed time, unaffected by calendar clock correction. |
 | **Completed-bin availability** | Earliest declared use of a left-labelled ten-minute aggregate at its bin end, under an immediate-receipt assumption; actual delivery may be later. |
 | **Native comparison fast path** | Restricted direct numeric/temporal array comparison that preserves the existing scalar semantics and falls back for other types or precision. |
+| **Native temporal point** | Exact nanosecond ordering value for a datetime or duration, used consistently in cutoff selection and perturbation witnesses. |

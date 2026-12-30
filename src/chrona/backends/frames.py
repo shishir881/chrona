@@ -21,6 +21,7 @@ from chrona.backends._common import (
     AlignmentError,
     FrameError,
     RowDiff,
+    TemporalPoint,
     UnsupportedBackendError,
     canonical_fingerprint,
     effective_alteration,
@@ -30,6 +31,7 @@ from chrona.backends._common import (
     hash_values,
     is_missing,
     quantile_index,
+    temporal_order_key,
     unique_in_order,
     values_equal,
 )
@@ -194,6 +196,56 @@ class Frame:
             ]
         return [exact_value_key(value) for value in series.to_list()]
 
+    def has_submicrosecond_time(self, name: str) -> bool:
+        dtype = self._df.schema.get(name)
+        if not isinstance(dtype, nw.Datetime | nw.Duration) or dtype.time_unit != "ns":
+            return False
+        series = self._native[name]
+        if self.backend() == "polars":
+            ticks = np.asarray(series.to_physical().drop_nulls().to_numpy())
+        else:
+            native_ticks = getattr(series.array, "asi8", None)
+            if native_ticks is None:
+                return any(
+                    temporal_order_key(key) % 1000
+                    for key in self.exact_column_keys(name)
+                    if key != exact_value_key(None)
+                )
+            ticks = np.asarray(native_ticks)
+            ticks = ticks[ticks != np.iinfo(np.int64).min]
+        return bool(np.any(ticks % 1000 != 0))
+
+    def time_values(self, name: str, *, exact: bool = False) -> list[Any]:
+        """Preserve native temporal ticks when Python scalar precision is insufficient."""
+        if not exact and not self.has_submicrosecond_time(name):
+            return self.column(name)
+        missing = exact_value_key(None)
+        return [
+            None if key == missing else TemporalPoint.from_key(key)
+            for key in self.exact_column_keys(name)
+        ]
+
+    def time_cutoff(self, name: str, cutoff: Any) -> Any:
+        """Normalize a cutoff to the same precision as its native time axis."""
+        if (
+            is_missing(cutoff)
+            or isinstance(cutoff, TemporalPoint)
+            or not self.has_submicrosecond_time(name)
+        ):
+            return cutoff
+        if type(cutoff).__module__.split(".")[0] == "pandas" and hasattr(cutoff, "asm8"):
+            raw = cutoff.asm8
+            unit, multiplier = np.datetime_data(raw.dtype)
+            key = exact_temporal_key(
+                int(raw.astype("int64")) * multiplier,
+                unit,
+                duration=isinstance(cutoff, timedelta),
+                aware=isinstance(cutoff, datetime) and cutoff.tzinfo is not None,
+            )
+        else:
+            key = exact_value_key(cutoff)
+        return TemporalPoint.from_key(key)
+
     def column_dtype(self, name: str) -> str:
         """Native dtype signature, for checking schema preservation within a backend."""
         if name not in self.columns():
@@ -237,9 +289,8 @@ class Frame:
         if unit not in {"s", "ms", "us", "ns"} or multiplier != 1:
             return None
         present = values[~np.isnat(values)]
-        # The scalar fingerprint encodes microsecond-precision Python datetimes
-        # in signed nanoseconds. Leave finer timestamps, out-of-range dates and
-        # timezone semantics to the existing scalar code.
+        # Keep the fast path inside the canonical encoding's datetime range.
+        # Finer timestamps use exact native temporal keys in the fallback.
         if (
             (unit == "ns" and np.any(present.view("int64") % 1000 != 0))
             or np.any(present < np.datetime64("1678-01-01", "us").astype(values.dtype))
@@ -251,7 +302,22 @@ class Frame:
     def time_positions(
         self, name: str, cutoff: Any, relation: Literal["before", "after", "equal"]
     ) -> list[int] | None:
-        """Select naive time positions natively when the scalar ordering agrees."""
+        """Select time positions at native precision when the axis supports it."""
+        cutoff = self.time_cutoff(name, cutoff)
+        if isinstance(cutoff, TemporalPoint):
+            positions = []
+            for index, value in enumerate(self.time_values(name, exact=True)):
+                if value is None:
+                    continue
+                if (value.duration, value.aware) != (cutoff.duration, cutoff.aware):
+                    raise FrameError("time cutoff has incompatible temporal semantics")
+                if (
+                    (relation == "before" and value <= cutoff)
+                    or (relation == "after" and value > cutoff)
+                    or (relation == "equal" and value == cutoff)
+                ):
+                    positions.append(index)
+            return positions
         if not isinstance(cutoff, datetime) or cutoff.tzinfo is not None:
             return None
         if type(cutoff) is not datetime and not (
@@ -316,7 +382,7 @@ class Frame:
             raise FrameError(f"time column not found: {time}")
         if entity is not None and entity not in self.columns():
             raise FrameError(f"entity column not found: {entity}")
-        times = self.column(time)
+        times = self.time_values(time)
         entities = self.column(entity) if entity is not None else [None] * len(times)
         groups: dict[Any, tuple[Any, list[Any]]] = {}
         for entity_value, time_value in zip(entities, times, strict=True):
@@ -349,13 +415,17 @@ class Frame:
             raise FrameError(f"time column not found: {time}")
         if mode not in {"noise", "flip", "missing"}:
             raise FrameError(f"unknown alteration mode: {mode}")
-        lookup = _cutoff_lookup(cutoffs)
+        lookup = _cutoff_lookup(
+            {key: self.time_cutoff(time, cutoff) for key, cutoff in cutoffs.items()}
+        )
         fallback = lookup.get(freeze(None))
         if entity is None and fallback is not None:
             positions = self.time_positions(time, fallback, "after")
             if positions is not None:
                 return self.alter_rows(positions, columns, mode, seed)
-        times = self.column(time)
+        times = self.time_values(
+            time, exact=any(isinstance(value, TemporalPoint) for value in lookup.values())
+        )
         entities = self.column(entity) if entity is not None else [None] * len(times)
         mask = np.zeros(len(times), dtype=bool)
         for index, (entity_value, time_value) in enumerate(zip(entities, times, strict=True)):
@@ -518,14 +588,25 @@ class Frame:
                 if len(np.unique(left)) != len(left):
                     raise AlignmentError("duplicate keys in the original frame")
                 return self, other
-        left_columns = [self.column(key) for key in keys]
-        right_columns = [other.column(key) for key in keys]
-        left_keys = [
-            tuple(freeze(column[i]) for column in left_columns) for i in range(self.height())
-        ]
-        right_keys = [
-            tuple(freeze(column[i]) for column in right_columns) for i in range(other.height())
-        ]
+        left_columns: list[list[Any]] = []
+        right_columns: list[list[Any]] = []
+        left_schema, right_schema = self.schema(), other.schema()
+        for key in keys:
+            left_kind, right_kind = left_schema.get(key), right_schema.get(key)
+            if left_kind in {"datetime", "duration"} or right_kind in {"datetime", "duration"}:
+                if left_kind != right_kind:
+                    raise AlignmentError("temporal key types differ")
+                left_encoded = self.exact_column_keys(key)
+                right_encoded = other.exact_column_keys(key)
+                if None in left_encoded or None in right_encoded:
+                    raise AlignmentError("unsupported native temporal key")
+                left_columns.append(left_encoded)
+                right_columns.append(right_encoded)
+            else:
+                left_columns.append([freeze(value) for value in self.column(key)])
+                right_columns.append([freeze(value) for value in other.column(key)])
+        left_keys = list(zip(*left_columns, strict=True)) if keys else [()] * self.height()
+        right_keys = list(zip(*right_columns, strict=True)) if keys else [()] * other.height()
         if len(set(left_keys)) != len(left_keys):
             raise AlignmentError("duplicate keys in the original frame")
         if len(set(right_keys)) != len(right_keys):
@@ -594,8 +675,26 @@ class Frame:
         native = self._compare_native_columns(other, selected, rtol, atol)
         if native is not None:
             return native
-        left_columns = {name: self.column(name) for name in selected}
-        right_columns = {name: other.column(name) for name in selected}
+        left_schema, right_schema = self.schema(), other.schema()
+        temporal = {
+            name
+            for name in selected
+            if left_schema.get(name) in {"datetime", "duration"}
+            or right_schema.get(name) in {"datetime", "duration"}
+        }
+        left_columns = {}
+        right_columns = {}
+        for name in selected:
+            if name in temporal:
+                left_encoded = self.exact_column_keys(name)
+                right_encoded = other.exact_column_keys(name)
+                if None in left_encoded or None in right_encoded:
+                    raise FrameError("unsupported native temporal output value")
+                left_columns[name] = left_encoded
+                right_columns[name] = right_encoded
+            else:
+                left_columns[name] = self.column(name)
+                right_columns[name] = other.column(name)
         first_index: int | None = None
         first_column: str | None = None
         n_diff = 0
@@ -631,13 +730,37 @@ class Frame:
 
 
 def fingerprints_equal(left: Any, right: Any) -> bool:
-    """Prove identical simple columns directly; otherwise use the canonical encoding."""
-    module = type(left).__module__.split(".")[0]
-    if module in {"pandas", "polars"} and type(right).__module__.split(".")[0] == module:
+    """Compare repeat outputs, retaining native precision for temporal columns."""
+    modules = {type(value).__module__.split(".")[0] for value in (left, right)}
+    if modules <= {"pandas", "polars"}:
         try:
-            if Frame.from_native(left)._identical_comparison_columns(Frame.from_native(right)):
+            a, b = Frame.from_native(left), Frame.from_native(right)
+        except Exception:
+            return canonical_fingerprint(left) == canonical_fingerprint(right)
+        try:
+            if a._identical_comparison_columns(b):
                 return True
         except Exception:
-            # The canonical encoder retains its established fallback for unusual outputs.
-            pass
+            pass  # A failed optimization must still check native precision.
+        try:
+            temporal = {
+                name
+                for frame in (a, b)
+                for name, kind in frame.schema().items()
+                if kind in {"datetime", "duration"}
+            }
+            if temporal:
+                if a.columns() != b.columns() or a.height() != b.height():
+                    return False
+                for name in temporal:
+                    before, after = a.exact_column_keys(name), b.exact_column_keys(name)
+                    if None in before or None in after or before != after:
+                        return False
+                remaining = [name for name in a.columns() if name not in temporal]
+                return not remaining or canonical_fingerprint(
+                    a.feature_input(remaining, named=True)
+                ) == canonical_fingerprint(b.feature_input(remaining, named=True))
+        except Exception:
+            # An unresolvable precise output cannot establish repeatability.
+            return False
     return canonical_fingerprint(left) == canonical_fingerprint(right)

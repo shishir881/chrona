@@ -480,3 +480,110 @@ def test_single_series_native_datetime_audit(backend: str, shift: int, expected:
         assert finding.evidence is not None
         assert finding.evidence.details["first_ts"] == "2024-01-01T06:00:00"
         assert finding.evidence.details["cutoff"] == "2024-01-01T06:00:00"
+
+
+def _nanosecond_frame(backend: str, *, dense: bool) -> Any:
+    base = pd.Timestamp(START).value
+    ticks = [base + i * (1 if dense else 3_600_000_000_000) for i in range(24)]
+    values = {"x": [float(i) for i in range(24)], "y": [float(i) for i in range(24)]}
+    if backend == "pandas":
+        return pd.DataFrame({"t": pd.to_datetime(ticks, unit="ns"), **values})
+    return pl.DataFrame({"t": pl.Series(ticks).cast(pl.Datetime("ns")), **values})
+
+
+def rewrite_time_keys(data: Any) -> Any:
+    if type(data).__module__.split(".")[0] == "pandas":
+        return data.assign(t=data.t + pd.Timedelta(1, unit="ns"), feature=data.x)[["t", "feature"]]
+    return data.select(
+        (pl.col("t") + pl.duration(nanoseconds=1)).alias("t"), pl.col("x").alias("feature")
+    )
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.filterwarnings("ignore:Discarding nonzero nanoseconds")
+def test_one_nanosecond_output_key_rewrite_is_inconclusive(backend: str) -> None:
+    report = chrona.audit(
+        _nanosecond_frame(backend, dense=False),
+        target="y",
+        time="t",
+        transform_fn=rewrite_time_keys,
+        detectors=["LK101"],
+    )
+    assert report.overall is Verdict.UNDETERMINED, report.to_text()
+    assert report.findings[0].reason is Reason.ROWS_NOT_ALIGNABLE
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.parametrize("shift, expected", [(-1, Verdict.LEAK), (1, Verdict.CLEAR)])
+@pytest.mark.filterwarnings("ignore:Discarding nonzero nanoseconds")
+def test_distinct_nanosecond_origins_are_audited(
+    backend: str, shift: int, expected: Verdict
+) -> None:
+    data = _nanosecond_frame(backend, dense=True)
+
+    def transform(frame: Any) -> Any:
+        return (
+            nw.from_native(frame)
+            .select("t", nw.col("x").shift(shift).alias("feature"))
+            .sort("t", descending=True)
+            .to_native()
+        )
+
+    report = chrona.audit(data, target="y", time="t", transform_fn=transform, detectors=["LK101"])
+    assert report.overall is expected, report.to_text()
+    if expected is Verdict.LEAK:
+        evidence = report.findings[0].evidence
+        assert evidence is not None
+        assert evidence.details["cutoff"] == "2024-01-01T00:00:00.000000006"
+        assert evidence.details["first_ts"] == "2024-01-01T00:00:00.000000006"
+        assert evidence.details["depth_k"] == 1
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_altered_run_cannot_rewrite_nanoscale_keys(backend: str) -> None:
+    data = _nanosecond_frame(backend, dense=False)
+
+    def transform(frame: Any) -> Any:
+        wrapped = nw.from_native(frame)
+        if wrapped.get_column("x").sum() != 276.0:
+            return rewrite_time_keys(frame)
+        return wrapped.select("t", nw.col("x").alias("feature")).to_native()
+
+    report = chrona.audit(data, target="y", time="t", transform_fn=transform, detectors=["LK101"])
+    assert report.overall is Verdict.UNDETERMINED, report.to_text()
+    assert report.findings[0].reason is Reason.ROWS_NOT_ALIGNABLE
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.parametrize("axis", ["aware", "duration"])
+def test_precise_panel_cutoffs_and_depth(backend: str, axis: str) -> None:
+    ticks = list(range(24)) * 2
+    labels = ["A"] * 24 + ["B"] * 24
+    columns = {"entity": labels, "x": [float(i) for i in range(48)], "y": [0.0] * 48}
+    if backend == "pandas":
+        times = (
+            pd.to_timedelta(ticks, unit="ns")
+            if axis == "duration"
+            else pd.to_datetime([pd.Timestamp(START).value + i for i in ticks], unit="ns", utc=True)
+        )
+        data = pd.DataFrame({"t": times, **columns})
+    else:
+        times = (
+            pl.Series(ticks).cast(pl.Duration("ns"))
+            if axis == "duration"
+            else pl.Series([pd.Timestamp(START).value + i for i in ticks]).cast(
+                pl.Datetime("ns", "UTC")
+            )
+        )
+        data = pl.DataFrame({"t": times, **columns})
+    report = _audit(data, lead_shift)
+    assert report.overall is Verdict.LEAK, report.to_text()
+    evidence = report.findings[0].evidence
+    assert evidence is not None
+    assert evidence.details["depth_k"] == 1
+    expected = "6ns" if axis == "duration" else "2024-01-01T00:00:00.000000006+00:00"
+    assert evidence.details["cutoff"] == expected
+    assert evidence.details["first_ts"] == expected
+    assert len(evidence.details["entity_depths"]) == 2
+    control = _audit(data, lag_shift)
+    assert control.overall is Verdict.CLEAR, control.to_text()

@@ -792,3 +792,27 @@ thresholds remain unchanged. A separate reproduction exposed an existing
 sub-microsecond timestamp-key fidelity defect in the scalar fallback (a
 one-nanosecond output-key rewrite returns CLEAR). Its correction is tracked
 as step 49 and must precede a release of the current changes.
+
+---
+
+## ADR-034 — Preserve native temporal keys in perturbation proofs
+
+**Context.** A one-nanosecond rewrite of a transform's output time column
+passed scalar alignment because conversion to Python datetimes discards
+sub-microsecond ticks. Dense nanosecond origins could also become duplicate
+scalar keys before a valid perturbation was compared.
+
+**Decision.** Compare temporal alignment keys, repeated output columns and
+temporal feature values using lossless native keys. Select cutoffs, future
+rows and affected rows using exact native time points when the time axis
+contains sub-microsecond ticks. Preserve the established fast path for
+ordinary naive, microsecond-aligned timestamps. Encode precise witnesses as
+ISO timestamps or integer nanosecond duration strings, normalizing aware
+datetime witnesses to UTC.
+
+**Consequences.** A rewritten key produces `UNDETERMINED (rows_not_alignable)`;
+distinct nanosecond origins remain distinct across both backends. The same
+temporal axis and cutoff govern each perturbation and the corresponding
+depth probe. A separate eight-row split reproduction exposes a remaining
+nanosecond precision defect in LK201/LK202, with Polars reporting a false
+LEAK for an ordered split. Step 50 tracks that release blocker.

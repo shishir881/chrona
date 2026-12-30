@@ -224,6 +224,33 @@ def temporal_order_key(value: bytes | None) -> int:
     raise FrameError("time key has no exact temporal representation")
 
 
+@dataclass(frozen=True, order=True, slots=True)
+class TemporalPoint:
+    """An exact native timestamp or duration used for sub-microsecond cutoffs."""
+
+    nanoseconds: int
+    duration: bool = False
+    aware: bool = False
+
+    @classmethod
+    def from_key(cls, key: bytes | None) -> TemporalPoint:
+        return cls(
+            temporal_order_key(key),
+            duration=key is not None and key.startswith(_TIMEDELTA),
+            aware=key is not None and key.startswith(_DATETIME + b"A"),
+        )
+
+    def __str__(self) -> str:
+        if self.duration:
+            return f"{self.nanoseconds}ns"
+        seconds, fraction = divmod(self.nanoseconds, 1_000_000_000)
+        stamp = datetime(1970, 1, 1) + timedelta(seconds=seconds)
+        label = stamp.isoformat(timespec="seconds")
+        if fraction:
+            label += f".{fraction:09d}"
+        return label + ("+00:00" if self.aware else "")
+
+
 def exact_value_key(value: Any) -> bytes | None:
     """Lossless typed row-comparison key; None means unsupported, not missing."""
     if isinstance(value, np.datetime64 | np.timedelta64):
