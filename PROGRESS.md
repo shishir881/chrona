@@ -4,33 +4,34 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 47 — complete (real station panel and availability validation)
+**Micro-step:** 48 — complete (full-series performance; precision blocker found)
 **Branch:** `stage-3/release`
-**Last gate:** step 47 retry (Python 3.12.3): 964 tests, 92.19% coverage,
+**Last gate:** step 48 final (Python 3.12.3): 977 tests, 92.04% coverage,
 52 fast observations, false alarms 0, recall 1.000, undetermined 0.000,
-parity 1.000, determinism 1.000, max_s 4.117. Initial gate process was
-interrupted (exit 143). Step 46 dedicated performance check passed at
-20.816 s pandas and 19.876 s polars. Step 37 full report at `fdea48f`
-remains the published benchmark.
-**Next turn:** step 48 — investigate full-series runtime and configurable
-budget experience on realistic workloads.
+parity 1.000, determinism 1.000, max_s 4.517. Dedicated 20k × 50
+performance: pandas 22.993 s, polars 22.006 s. Step 37 full report at
+`fdea48f` remains the published benchmark.
+**Next turn:** step 49 — correct LK101 native sub-microsecond time-key
+fidelity before release.
 
 ## Resume here
 
-Step 47 exercised real station-594 and station-665 observations in two
-complete seven-day panels, an actual station-665 gap, an actual late
-observation and deliberate leakage controls. 112 schema-valid reports
-(56 byte-identical repeat pairs, 28 identical cross-backend finding/evidence
-pairs) are saved in `local-results/real-station-panel/`. The eight
-UNDETERMINED findings are deliberate undeclared-publication-schedule cases.
-All expected verdicts agreed. The new example and docs are tracked;
-`local-results/` is ignored to keep generated data and reports accessible
-locally without cluttering Git or committing supplied measurements.
+Step 48 profiled and optimized native alignment, comparison, repeat checks
+and global time masks. Full station-594 integrated audits now complete at
+the default 60-second budget (pandas linear 35.021/31.163 s, polars
+27.745/25.879 s), preserving all earlier findings, evidence and depth.
+Full station-665 audits (372,111 rows) also completed with causal CLEAR and
+deliberate next-row LEAK on both backends. All 12 reports pass the schema;
+outputs remain ignored and available at `local-results/performance-step48/`.
 
-Step 48 investigates the full-series runtime of LK101 (step 46 used a
-300-second budget), with the existing release gate thresholds retained.
-The maintainer reports 0.1.0 published; the step 46 correction is local
-and a subsequent release remains outstanding.
+**Release blocker:** LK101's legacy scalar fallback can incorrectly accept
+an output timestamp rewritten by one nanosecond. Both the archived baseline
+and optimized source returned CLEAR on a 24-row pandas reproduction where
+row keys changed. Evidence and a runnable reproduction are in
+`local-results/performance-step48/precision-repro.py` and
+`precision-reproduction.log`. Step 49 must establish exact native key
+fidelity for sub-microsecond axes/outputs and prevent false CLEAR across
+both backends. Reproduce with red tests before correcting the detector.
 
 ## Stage map
 
@@ -144,7 +145,8 @@ Each number is one micro-step and stops for review.
 | 45 | Full station-594 preprocessing, notebook split/scaler and real-data report artifacts | done (gate passed on retry; limitations recorded) | this commit | [45](docs/learn/45-real-station-validation.md) |
 | 46 | Investigate worker timeout clock behavior, full-series LK101 repeatability and integrated LK101/LK202 on notebook split | done (gate and real replay green) | this commit | [46](docs/learn/46-integrated-river-validation.md) |
 | 47 | Additional real-data scenarios including station panels, lag availability and controls | done (gate and real-data scenarios passed) | this commit | [47](docs/learn/47-real-station-panel.md) |
-| 48 | Investigate full-series runtime and default-budget experience on realistic workloads | pending | — | — |
+| 48 | Investigate full-series runtime and default-budget experience on realistic workloads | done (gate and real replay passed; precision follow-up) | this commit | [48](docs/learn/48-full-series-performance.md) |
+| 49 | Correct LK101 sub-microsecond time-key fidelity after reproduced false CLEAR | pending (release blocker) | — | — |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -1017,6 +1019,50 @@ learning note 36 and this tracker.
   parity 1.000, determinism 1.000, max_s 4.117. No detector implementation
   or threshold changed in step 47.
 
+
+### 48 — Full-series audit performance (2026-12-30)
+
+- Profiled a 20,000-row actual station-594 slice around the full-series
+  witness. Baseline instrumented causal 29.444 s, linear 57.928 s. The
+  latter spent 21.872 cumulative seconds in fingerprinting and 19.467
+  in key alignment (overlapping profiling costs). Intermediate optimized
+  profile repeated the canonical reports byte-identically in 7.885 and
+  13.195 s. Corrected a pandas 3 Timestamp module-name guard afterward.
+- ADR-033 introduces restricted native Float64 and naive microsecond-aligned
+  datetime fast paths for full-key uniqueness/alignment, comparisons and
+  repeat equality; uses the preexisting scalar fallback for other types.
+  Preserve the symmetric math.isclose rule, missing-value equality and
+  row-major witness, full key set and unique correspondence, exact repeated
+  output equality or canonical hash fallback, unchanged seed, columns,
+  alteration modes and dtype/outside-window guard. Cache frame height;
+  reuse a verified global time mask across modes. Added 13 targeted
+  regressions, including public single-series LEAK/CLEAR on both backends.
+- Full station-594 integration at the default 60 s budget: pandas linear
+  35.021/31.163 s, forward fill 13.369/13.512 s; polars linear
+  27.745/25.879 s, forward fill 10.554/11.263 s. All repeat pairs
+  byte-identical and both backends match; findings/evidence and scope
+  aside from budget exactly match step 46. Depth 102, gap 7h20m versus
+  17h10m lower bound. Full station-665 grid (372,111 rows) with default
+  budget: causal forward fill CLEAR (pandas 27.729 s, polars 19.380 s),
+  deliberately future-row feature LEAK, depth one (20.601/16.017 s).
+  The 12 reports passed schema and canonical round-trip. Runtime plot
+  and actual run summaries are in the ignored local results directory.
+- Precision inspection reproduced an existing defect: an output transform
+  shifts all 24 native timestamp keys by 1 ns and returns the original
+  causal feature. LK101 incorrectly returns CLEAR. Verified against an
+  archived HEAD before optimization and current source. Legacy scalar
+  alignment converts pandas timestamps to Python microsecond datetimes.
+  Step 49 is a release blocker; the local reproduction retains actual
+  input and transform. This performance step does not change that fallback.
+- First gate: 973 passed in 180.52 s, coverage 91.72%, 52 observations,
+  false alarms 0, recall 1.000, undetermined 0.000, parity and determinism
+  1.000, max_s 4.224. Dedicated uninstrumented performance concurrent with
+  the gate: pandas 22.993 s, polars 22.006 s, both under 30 s. Added four
+  public API regressions to exercise the native single-series paths.
+  Final `make gate`: 977 passed in 166.00 s, coverage 92.04%, 52
+  observations, false alarms 0, recall 1.000, undetermined 0.000, parity
+  1.000, determinism 1.000, max_s 4.517. No gate threshold changed.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -1089,3 +1135,4 @@ learning note 36 and this tracker.
 | **Held-out forecast origin** | Timestamp of the last observation in a history window assigned to the notebook test partition. |
 | **Elapsed-time worker wait** | Isolated loky future wait bounded by elapsed time, unaffected by calendar clock correction. |
 | **Completed-bin availability** | Earliest declared use of a left-labelled ten-minute aggregate at its bin end, under an immediate-receipt assumption; actual delivery may be later. |
+| **Native comparison fast path** | Restricted direct numeric/temporal array comparison that preserves the existing scalar semantics and falls back for other types or precision. |

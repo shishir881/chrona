@@ -21,8 +21,8 @@ from typing import Any, ClassVar, Final, cast
 
 from pydantic import JsonValue
 
-from chrona.backends._common import FrameError, canonical_fingerprint, freeze, is_missing
-from chrona.backends.frames import Frame
+from chrona.backends._common import FrameError, freeze, is_missing
+from chrona.backends.frames import Frame, fingerprints_equal
 from chrona.context import AuditContext, FrameLike
 from chrona.detectors._split_common import (
     TIME_KINDS,
@@ -116,6 +116,12 @@ def _rows_through_cutoff(
     cutoff: Any,
     cutoff_entity: Any,
 ) -> tuple[FrameLike | None, str | None]:
+    if entity_column is None and isinstance(frame, Frame):
+        native_positions = frame.time_positions(time_column, cutoff, "before")
+        if native_positions is not None:
+            if not native_positions:
+                return None, "no output rows at or before the cutoff"
+            return frame.take(native_positions), None
     times = frame.column(time_column)
     entities = frame.column(entity_column) if entity_column is not None else [None] * len(times)
     entity_key = freeze(cutoff_entity)
@@ -187,6 +193,12 @@ def _row_at_key(
     time_value: Any,
     entity_value: Any,
 ) -> tuple[FrameLike | None, str | None]:
+    if entity_column is None and isinstance(frame, Frame):
+        native_positions = frame.time_positions(time_column, time_value, "equal")
+        if native_positions is not None:
+            if native_positions:
+                return frame.take(native_positions[:1]), None
+            return None, f"output row for timestamp {time_value!r} was not found"
     times = frame.column(time_column)
     entities = frame.column(entity_column) if entity_column is not None else [None] * len(times)
     time_key = freeze(time_value)
@@ -405,7 +417,7 @@ def _compare_trial(
         )
         if not repeat.ok:
             return None, None, _run_failure("LK101", repeat, context)
-        if canonical_fingerprint(run.value) != canonical_fingerprint(repeat.value):
+        if not fingerprints_equal(run.value, repeat.value):
             return (
                 None,
                 None,

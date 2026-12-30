@@ -98,3 +98,4 @@ The repository root's `PROGRESS.md` records completed commits and the next step.
 - [45 — Real station validation](45-real-station-validation.md)
 - [46 — Worker timeouts and integrated river validation](46-integrated-river-validation.md)
 - [47 — Real station panels and observation availability](47-real-station-panel.md)
+- [48 — Full-series audit performance](48-full-series-performance.md)

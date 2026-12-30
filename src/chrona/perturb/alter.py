@@ -76,7 +76,17 @@ def alter_at_cutoffs(
     for spec in cutoff_list:
         cutoff_map = {spec.entity: spec.time}
         positions = []
-        if preserve_schema:
+        native_positions = (
+            frame.time_positions(time, spec.time, "after")
+            if preserve_schema
+            and entity is None
+            and spec.entity is None
+            and isinstance(frame, Frame)
+            else None
+        )
+        if native_positions is not None:
+            positions = native_positions
+        elif preserve_schema:
             times = frame.column(time)
             entities = frame.column(entity) if entity is not None else [None] * len(times)
             positions = [
@@ -90,14 +100,17 @@ def alter_at_cutoffs(
             trial_seed = seed + trial_index
             # Frame and ArrayFrame share alter_after; cast for the narrower
             # concrete self type used by the frame adapter annotation.
-            altered = cast(Frame, frame).alter_after(
-                time,
-                cutoff_map,
-                column_list,
-                mode,
-                trial_seed,
-                entity=entity,
-            )
+            if native_positions is not None and isinstance(frame, Frame):
+                altered = frame.alter_rows(positions, column_list, mode, trial_seed)
+            else:
+                altered = cast(Frame, frame).alter_after(
+                    time,
+                    cutoff_map,
+                    column_list,
+                    mode,
+                    trial_seed,
+                    entity=entity,
+                )
             changed_columns: tuple[str, ...] = ()
             if preserve_schema:
                 altered, changed_columns = cast(Frame, frame).guard_alteration(

@@ -77,8 +77,8 @@ def is_missing(value: Any) -> bool:
 def _as_python(value: Any) -> Any:
     """Unwrap numpy/pandas scalars without importing those frameworks."""
 
-    if value is None:
-        return None
+    if value is None or type(value) in (bool, int, float, str, bytes, datetime, date, timedelta):
+        return value
     item = getattr(value, "item", None)
     if callable(item) and type(value).__module__.split(".")[0] in {"numpy", "pandas"}:
         try:

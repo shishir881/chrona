@@ -248,3 +248,99 @@ def test_is_empty(frames: tuple[Frame, Frame]) -> None:
     pandas, _ = frames
     assert not pandas.is_empty()
     assert pandas.take([]).is_empty()
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+def test_native_time_positions_and_alignment(backend: str) -> None:
+    import pandas as pd
+    import polars as pl
+
+    values = {"t": [START, START + timedelta(hours=1), START + timedelta(hours=2)]}
+    # The fast path is intentionally limited to naive, microsecond-aligned times.
+    values["t"] = [stamp.replace(tzinfo=None) for stamp in values["t"]]
+    native = pd.DataFrame(values) if backend == "pandas" else pl.DataFrame(values)
+    frame = Frame(native)
+    cutoff = frame.column("t")[1]
+    assert frame.time_positions("t", cutoff, "before") == [0, 1]
+    assert frame.time_positions("t", cutoff, "after") == [2]
+    assert frame.time_positions("t", cutoff, "equal") == [1]
+    copy = frame.take([0, 1, 2])
+    left, right = frame.key_align(copy, ["t"])
+    assert left is frame and right is copy
+    _, reordered = frame.key_align(frame.take([2, 0, 1]), ["t"])
+    assert reordered.column("t") == frame.column("t")
+    duplicated = frame.take([0, 0, 2])
+    with pytest.raises(AlignmentError, match="duplicate keys"):
+        duplicated.key_align(duplicated, ["t"])
+
+
+@pytest.mark.filterwarnings("ignore:Discarding nonzero nanoseconds")
+def test_submicrosecond_datetime_uses_scalar_fallback() -> None:
+    import pandas as pd
+    import polars as pl
+
+    start = pd.Timestamp("2024-01-01T00:00:00")
+    ticks = [start.value, start.value + 1]
+    pandas = Frame(pd.DataFrame({"t": pd.to_datetime(ticks, unit="ns")}))
+    polars = Frame(pl.DataFrame({"t": pl.Series(ticks).cast(pl.Datetime("ns"))}))
+    for frame in (pandas, polars):
+        assert frame.time_positions("t", start, "before") is None
+        # Do not skip the existing uniqueness check on keys that collapse
+        # when converted to Python datetimes at microsecond precision.
+        with pytest.raises(AlignmentError, match="duplicate keys"):
+            frame.key_align(frame, ["t"])
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+def test_native_comparison_matches_scalar_oracle(backend: str) -> None:
+    import pandas as pd
+    import polars as pl
+
+    from chrona.backends._common import values_equal
+
+    values = {
+        "t": [START.replace(tzinfo=None) + timedelta(hours=i) for i in range(6)],
+        "x": [1.0, 1e-14, 3.0, None, float("inf"), -0.0],
+        "z": [2.0, 1.0, 2.0, 5.0, -float("inf"), 0.0],
+    }
+    altered = {
+        "t": values["t"],
+        "x": [2.0, 0.0, 6.1, float("nan"), float("inf"), 0.0],
+        "z": [4.1, 1.0, 2.0, 5.0, float("inf"), -0.0],
+    }
+    constructor = pd.DataFrame if backend == "pandas" else pl.DataFrame
+    left, right = Frame(constructor(values)), Frame(constructor(altered))
+    selected = ["x", "t", "z"]
+    rtol, atol = 0.5, 1e-12
+    differences = [
+        (i, name)
+        for i in range(left.height())
+        for name in selected
+        if not values_equal(left.column(name)[i], right.column(name)[i], rtol=rtol, atol=atol)
+    ]
+    result = left.equal_rows(right, selected, rtol, atol)
+    assert not result.equal
+    assert (result.first_index, result.first_column) == differences[0]
+    assert result.n_diff == len({i for i, _ in differences})
+    assert left.equal_rows(left, selected, rtol, atol).equal
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+def test_repeated_native_output_equality_preserves_fingerprint(backend: str) -> None:
+    import pandas as pd
+    import polars as pl
+
+    from chrona.backends._common import canonical_fingerprint
+    from chrona.backends.frames import fingerprints_equal
+
+    timestamps = [START.replace(tzinfo=None) + timedelta(hours=i) for i in range(4)]
+    constructor = pd.DataFrame if backend == "pandas" else pl.DataFrame
+    a = constructor({"t": timestamps, "x": [1.0, -0.0, None, float("inf")]})
+    candidates = [
+        constructor({"t": timestamps, "x": [1.0, -0.0, None, float("inf")]}),
+        constructor({"t": timestamps, "x": [1.0, 0.0, float("nan"), float("inf")]}),
+        constructor({"t": timestamps, "x": [1.0 + 1e-13, -0.0, None, float("inf")]}),
+        constructor({"t": timestamps[::-1], "x": [1.0, -0.0, None, float("inf")]}),
+    ]
+    for b in candidates:
+        assert fingerprints_equal(a, b) == (canonical_fingerprint(a) == canonical_fingerprint(b))

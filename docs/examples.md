@@ -292,3 +292,26 @@ pairs were byte-identical; all 28 cross-backend scenario pairs agreed in
 findings, evidence and scope except the backend field. The eight
 UNDETERMINED results are the intentional unknown publication schedule
 cases. The longest of these audits took 4.621 seconds.
+
+### Full-series runtime after native comparison improvements
+
+The step-48 native comparison paths (ADR-033) retain the same proof and
+perturbation schedule. Repeating the integrated station-594 audit at 60
+seconds with the earlier exported CSV yielded the following observed
+elapsed times, in seconds. The earlier runs used a 300-second audit budget.
+
+| Backend and feature | Earlier runs | Optimized runs at 60s |
+|---|---|---|
+| pandas interpolation | 238.993, 233.724 | 35.021, 31.163 |
+| pandas forward fill | 109.028, 113.256 | 13.369, 13.512 |
+| Polars interpolation | 123.133, 126.477 | 27.745, 25.879 |
+| Polars forward fill | 55.812, 55.949 | 10.554, 11.263 |
+
+Each optimized run reproduced the earlier findings and evidence, including
+102 steps of measured look-ahead depth and the 17h10m lower-bound embargo.
+Within each backend, repeated canonical JSON was identical. In addition,
+LK101 on the complete station-665 grid of 372,111 bins returned CLEAR for
+bounded forward fill (pandas 27.729 s, Polars 19.380 s) and LEAK with depth
+one for a deliberately constructed next-row feature (pandas 20.601 s,
+Polars 16.017 s). Both used the default budget. These are observed times
+for the supplied data; other transforms and workloads may need more time.

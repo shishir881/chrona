@@ -348,3 +348,38 @@ def test_array_frame_is_supported() -> None:
     assert [trial.entity for trial in trials] == [0.0, 1.0]
     assert trials[0].frame.column("y") == [1.0, 2.0, -3.0, 4.0, 5.0]
     assert trials[1].frame.column("y") == [1.0, 2.0, 3.0, 4.0, -5.0]
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+def test_native_global_trials_match_scalar_path(
+    backend: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import polars as pl
+
+    start = START.replace(tzinfo=None)
+    data = {
+        "t": [
+            start + timedelta(hours=2),
+            start,
+            None,
+            start + timedelta(hours=1),
+            start + timedelta(hours=3),
+        ],
+        "y": [2.5, -0.0, 4.0, 1.5, None],
+    }
+    frame = Frame(pd.DataFrame(data) if backend == "pandas" else pl.DataFrame(data))
+    cutoff = CutoffSpec(entity=None, time=start, quantile=0.3)
+    kwargs = dict(time="t", entity=None, columns=["y"], seed=12, preserve_schema=True)
+    native = alter_at_cutoffs(frame, (cutoff,), **kwargs)
+    monkeypatch.setattr(Frame, "time_positions", lambda *_args: None)
+    scalar = alter_at_cutoffs(frame, (cutoff,), **kwargs)
+    for left, right in zip(native, scalar, strict=True):
+        assert left.future_rows == right.future_rows
+        assert left.changed_columns == right.changed_columns
+        assert left.seed == right.seed
+        a, b = left.frame.to_native(), right.frame.to_native()
+        if backend == "pandas":
+            pd.testing.assert_frame_equal(a, b, check_exact=True)
+        else:
+            assert a.equals(b)
+        assert a["y"].to_numpy().tobytes() == b["y"].to_numpy().tobytes()

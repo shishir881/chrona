@@ -763,3 +763,32 @@ Memory transport uses loky's ordinary serialization; the existing
 performance gate remains applicable without any threshold change. The
 clock regression confirms a defect in the previous path; the exact cause of
 each historical timeout cannot be independently established.
+
+---
+
+## ADR-033 — Native comparison fast paths for full-series audits
+
+**Context.** Profiling a 20,000-row slice of station 594 identified repeated
+scalar key alignment and full-output fingerprint encoding as the largest
+costs in LK101, including every depth probe. The full 179,499-row audit
+previously required a raised time budget.
+
+**Decision.** Use native NumPy arrays for ordinary Float64 and naive,
+microsecond-aligned datetime columns within the canonical nanosecond encoding
+range. For identical single-column keys, check the entire key array and
+uniqueness before avoiding reordering. Compare simple columns with the same
+symmetric `math.isclose` tolerance, missing-value semantics and row-major
+first difference. Reuse a verified global time mask across perturbation
+modes. For repeated outputs, exact matching byte arrays and ordered column
+names suffice for this restricted set of dtypes; otherwise compare the
+existing canonical fingerprints. Keep existing scalar fallbacks, including
+for unsupported precision or timezone representations, and preserve seeded
+alteration, repeated worker execution, and evidence semantics. Cache frame
+height outside row-position loops.
+
+**Consequences.** The full station-594 proof completes at the default
+60-second budget with identical findings and evidence. The release gate
+thresholds remain unchanged. A separate reproduction exposed an existing
+sub-microsecond timestamp-key fidelity defect in the scalar fallback (a
+one-nanosecond output-key rewrite returns CLEAR). Its correction is tracked
+as step 49 and must precede a release of the current changes.

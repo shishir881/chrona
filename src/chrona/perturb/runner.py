@@ -11,7 +11,7 @@ from typing import Any, Literal
 
 from joblib.externals.loky import ProcessPoolExecutor
 
-from chrona.backends._common import canonical_fingerprint
+from chrona.backends.frames import fingerprints_equal
 from chrona.report import Reason
 
 RunStatus = Literal["ok", "crash", "timeout", "nondeterministic"]
@@ -106,7 +106,7 @@ def run_deterministic(fn: Any, payload: Any, *, timeout_s: float) -> RunResult:
     second = run_once(fn, payload, timeout_s=timeout_s - first.duration_s)
     if not second.ok:
         return second
-    if canonical_fingerprint(first.value) != canonical_fingerprint(second.value):
+    if not fingerprints_equal(first.value, second.value):
         return RunResult(
             "nondeterministic",
             message="two runs on identical input produced different outputs",

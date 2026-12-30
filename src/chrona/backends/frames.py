@@ -8,9 +8,10 @@ else in Chrona talks to :class:`Frame`.
 from __future__ import annotations
 
 import contextlib
+import math
 import zlib
 from collections.abc import Mapping, Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Final, Literal
 
 import narwhals as nw
@@ -21,6 +22,7 @@ from chrona.backends._common import (
     FrameError,
     RowDiff,
     UnsupportedBackendError,
+    canonical_fingerprint,
     effective_alteration,
     exact_temporal_key,
     exact_value_key,
@@ -213,11 +215,84 @@ class Frame:
         positions = list(positions)
         if not positions:
             return Frame._from_wrapped(self._df.head(0))
-        if any(position < 0 or position >= self.height() for position in positions):
+        height = self.height()
+        if any(position < 0 or position >= height for position in positions):
             raise FrameError("row position out of range")
         if self.backend() == "pandas":
             return Frame._from_wrapped(nw.from_native(self._native.iloc[positions]))
         return Frame._from_wrapped(nw.from_native(self._native[positions]))
+
+    def _comparison_array(self, name: str) -> np.ndarray[Any, Any] | None:
+        """Native values whose scalar comparison and encoding are lossless here."""
+        dtype = self._df.schema.get(name)
+        if dtype == nw.Float64:
+            values = np.asarray(self._native[name].to_numpy())
+            return values if values.dtype == np.dtype("float64") else None
+        if not isinstance(dtype, nw.Datetime) or getattr(dtype, "time_zone", "unknown") is not None:
+            return None
+        values = np.asarray(self._native[name].to_numpy())
+        if values.dtype.kind != "M":
+            return None
+        unit, multiplier = np.datetime_data(values.dtype)
+        if unit not in {"s", "ms", "us", "ns"} or multiplier != 1:
+            return None
+        present = values[~np.isnat(values)]
+        # The scalar fingerprint encodes microsecond-precision Python datetimes
+        # in signed nanoseconds. Leave finer timestamps, out-of-range dates and
+        # timezone semantics to the existing scalar code.
+        if (
+            (unit == "ns" and np.any(present.view("int64") % 1000 != 0))
+            or np.any(present < np.datetime64("1678-01-01", "us").astype(values.dtype))
+            or np.any(present >= np.datetime64("2262-01-01", "us").astype(values.dtype))
+        ):
+            return None
+        return values
+
+    def time_positions(
+        self, name: str, cutoff: Any, relation: Literal["before", "after", "equal"]
+    ) -> list[int] | None:
+        """Select naive time positions natively when the scalar ordering agrees."""
+        if not isinstance(cutoff, datetime) or cutoff.tzinfo is not None:
+            return None
+        if type(cutoff) is not datetime and not (
+            type(cutoff).__name__ == "Timestamp"
+            and type(cutoff).__module__.split(".")[0] == "pandas"
+        ):
+            return None
+        if getattr(cutoff, "nanosecond", 0):
+            return None
+        values = self._comparison_array(name)
+        if values is None or values.dtype.kind != "M":
+            return None
+        point = np.datetime64(cutoff, "us")
+        if not np.datetime64("1678-01-01", "us") <= point < np.datetime64("2262-01-01", "us"):
+            return None
+        if relation == "before":
+            mask = values <= point
+        elif relation == "after":
+            mask = values > point
+        else:
+            mask = values == point
+        return np.flatnonzero(mask).tolist()
+
+    def _identical_comparison_columns(self, other: Frame) -> bool:
+        names = self._df.columns
+        if (
+            self.height() != other.height()
+            or names != other._df.columns
+            or not all(type(name) is str for name in names)
+        ):
+            return False
+        for name in names:
+            left, right = self._comparison_array(name), other._comparison_array(name)
+            if (
+                left is None
+                or right is None
+                or left.dtype != right.dtype
+                or left.tobytes() != right.tobytes()
+            ):
+                return False
+        return True
 
     # -- selection -----------------------------------------------------
     def sort_by(self, keys: list[str]) -> Frame:
@@ -276,6 +351,10 @@ class Frame:
             raise FrameError(f"unknown alteration mode: {mode}")
         lookup = _cutoff_lookup(cutoffs)
         fallback = lookup.get(freeze(None))
+        if entity is None and fallback is not None:
+            positions = self.time_positions(time, fallback, "after")
+            if positions is not None:
+                return self.alter_rows(positions, columns, mode, seed)
         times = self.column(time)
         entities = self.column(entity) if entity is not None else [None] * len(times)
         mask = np.zeros(len(times), dtype=bool)
@@ -298,7 +377,8 @@ class Frame:
         if mode not in {"noise", "flip", "missing"}:
             raise FrameError(f"unknown alteration mode: {mode}")
         ordered = sorted(set(positions))
-        if any(position < 0 or position >= self.height() for position in ordered):
+        height = self.height()
+        if any(position < 0 or position >= height for position in ordered):
             raise FrameError("row position out of range")
         if not ordered:
             return Frame._from_wrapped(self._df)
@@ -424,6 +504,20 @@ class Frame:
     def key_align(self, other: Frame, keys: list[str]) -> tuple[Frame, Frame]:
         if self.height() != other.height():
             raise AlignmentError(f"row counts differ: {self.height()} != {other.height()}")
+        # Most time-series transforms preserve the original time order. Check
+        # the entire native key column and uniqueness before skipping a join.
+        if len(keys) == 1:
+            left = self._comparison_array(keys[0])
+            right = other._comparison_array(keys[0])
+            if (
+                left is not None
+                and right is not None
+                and left.dtype == right.dtype
+                and np.array_equal(left, right)
+            ):
+                if len(np.unique(left)) != len(left):
+                    raise AlignmentError("duplicate keys in the original frame")
+                return self, other
         left_columns = [self.column(key) for key in keys]
         right_columns = [other.column(key) for key in keys]
         left_keys = [
@@ -443,6 +537,39 @@ class Frame:
             raise AlignmentError(f"key sets differ (missing={missing}, extra={extra})")
         order = [positions[key] for key in left_keys]
         return self, other.take(order)
+
+    def _compare_native_columns(
+        self, other: Frame, selected: Sequence[str], rtol: float, atol: float
+    ) -> RowDiff | None:
+        if not (math.isfinite(rtol) and math.isfinite(atol) and rtol >= 0 and atol >= 0):
+            return None
+        differences = np.zeros(self.height(), dtype=bool)
+        first_index = None
+        first_column = None
+        for name in selected:
+            left, right = self._comparison_array(name), other._comparison_array(name)
+            if left is None or right is None or left.dtype.kind != right.dtype.kind:
+                return None
+            equal = left == right
+            if left.dtype.kind == "M":
+                equal |= np.isnat(left) & np.isnat(right)
+            else:
+                # math.isclose is symmetric and admits equality on either
+                # relative bound or the absolute bound. np.isclose is asymmetric.
+                with np.errstate(over="ignore", invalid="ignore"):
+                    finite = np.isfinite(left) & np.isfinite(right)
+                    limit = np.maximum(atol, rtol * np.maximum(np.abs(left), np.abs(right)))
+                    equal |= finite & (np.abs(left - right) <= limit)
+                equal |= np.isnan(left) & np.isnan(right)
+            changed = ~equal
+            if np.any(changed):
+                index = int(np.argmax(changed))
+                if first_index is None or index < first_index:
+                    first_index, first_column = index, name
+                differences |= changed
+        if first_index is None:
+            return RowDiff.same()
+        return RowDiff(False, first_index, first_column, int(np.count_nonzero(differences)))
 
     def equal_rows(
         self,
@@ -464,6 +591,9 @@ class Frame:
         )
         if not selected:
             return RowDiff.same()
+        native = self._compare_native_columns(other, selected, rtol, atol)
+        if native is not None:
+            return native
         left_columns = {name: self.column(name) for name in selected}
         right_columns = {name: other.column(name) for name in selected}
         first_index: int | None = None
@@ -498,3 +628,16 @@ class Frame:
         return [
             hash_values([column[index] for column in columns]) for index in range(self.height())
         ]
+
+
+def fingerprints_equal(left: Any, right: Any) -> bool:
+    """Prove identical simple columns directly; otherwise use the canonical encoding."""
+    module = type(left).__module__.split(".")[0]
+    if module in {"pandas", "polars"} and type(right).__module__.split(".")[0] == module:
+        try:
+            if Frame.from_native(left)._identical_comparison_columns(Frame.from_native(right)):
+                return True
+        except Exception:
+            # The canonical encoder retains its established fallback for unusual outputs.
+            pass
+    return canonical_fingerprint(left) == canonical_fingerprint(right)

@@ -460,3 +460,23 @@ def test_depth_probe_plan_does_not_depend_on_measured_worker_duration(
     slow = _audit(data, lead_shift)
     assert fast.overall is slow.overall is Verdict.LEAK
     assert fast.to_json() == slow.to_json()
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.parametrize("shift, expected", [(-1, Verdict.LEAK), (1, Verdict.CLEAR)])
+def test_single_series_native_datetime_audit(backend: str, shift: int, expected: Verdict) -> None:
+    data = nw.from_native(_frame(backend, rows=24)).select("t", "x", "y").to_native()
+
+    def transform(frame: Any) -> Any:
+        return (
+            nw.from_native(frame).select("t", nw.col("x").shift(shift).alias("feature")).to_native()
+        )
+
+    report = chrona.audit(data, target="y", time="t", transform_fn=transform, detectors=["LK101"])
+    assert report.overall is expected, report.to_text()
+    if expected is Verdict.LEAK:
+        assert report.scope["lookahead_depth"] == 1
+        finding = report.findings[0]
+        assert finding.evidence is not None
+        assert finding.evidence.details["first_ts"] == "2024-01-01T06:00:00"
+        assert finding.evidence.details["cutoff"] == "2024-01-01T06:00:00"
