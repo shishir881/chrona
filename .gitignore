@@ -18,6 +18,7 @@ coverage.xml
 
 # Site / reports
 site/
+/local-results/
 benchmarks/results/*.json
 !benchmarks/fixtures/golden/*.json
 

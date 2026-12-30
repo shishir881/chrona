@@ -199,3 +199,96 @@ For forward fill, LK101 compared 861,597 rows across all nine trials;
 LK202's CLEAR remains explicitly horizon-only because look-ahead depth
 was unmeasured. The full-series elapsed times justify the explicit budget;
 the 20,000 × 50 release performance check is a separate workload.
+
+## Real two-station feature and availability validation
+
+With both dataframe extras installed, use the station-594 and station-665
+CSV files in their original NPT format. The example bins finite numeric
+readings on a common ten-minute axis, applies the original notebook's
+0.3–20 m range to station 594, and leaves station 665's finite levels
+unmasked because no station-specific validity range was supplied.
+
+```bash
+python examples/real_station_panel.py --station-594 /path/to/594.csv \
+  --station-665 /path/to/665.csv --output local-results/real-station-panel
+```
+
+The example selects the first and last disjoint complete seven-day windows
+with an extra observed bin for the next-step label. Each has 1,008 origins
+per station. The declared cross-station features and holdout splits are
+controlled scenarios on real measured values; the original station-594
+notebook was univariate. The separate second-station gap scenario compares
+linear interpolation and forward fill on an actual missing interval.
+
+The supplied station spreadsheet describes ten-minute instantaneous water
+levels. The CSVs contain observation timestamps and levels, with no receipt
+or release timestamp; the scanned station inventory provides published year
+ranges rather than per-observation availability times. The publication tests
+therefore declare a completed-bin policy: a left-labelled ten-minute mean
+becomes available at bin end, assuming no additional delivery delay. The
+actual sensor publication latency remains unknown. The no-schedule scenario
+checks whether LK103 explicitly refuses to infer it. The supplementary
+station-665 bin-timing case selects a complete 96-origin window containing a
+real observation recorded after its bin-start timestamp, and positions the
+witness at the first sampled quantile.
+
+Output files include the aligned overlapping grid, both panel windows with
+feature columns, second-station gap and bin-timing CSVs, source fingerprints,
+scenario summaries and repeated canonical audit reports. Polars frames are
+constructed from native scalar lists so the example needs no optional Arrow
+conversion dependency.
+
+### Results on the supplied CSVs
+
+Station 665 has 312,837 raw readings and 372,111 ten-minute bins, of which
+59,610 lack a finite measurement. The common period contains 179,499 bins
+and 159,717 with valid measurements for both stations. The selected windows
+are June 30–July 7, 2022, and October 21–28, 2025 (NPT).
+
+| Scenario | Findings on both windows and backends |
+|---|---|
+| Next-timestamp peer | LK205 LEAK |
+| Same-timestamp peer | LK103 LEAK; LK205 CLEAR |
+| Previous completed peer bin | LK103 CLEAR; LK205 CLEAR |
+| Shared stations under unseen-station goal | LK203 LEAK |
+| Shared stations under future-time goal | LK203 CLEAR |
+| Held-out station calibration | LK203 CLEAR; LK205 LEAK |
+| Train-only station calibration | LK203 CLEAR; LK205 CLEAR |
+| Target rows, 30-minute horizon, 10-minute shift | LK103 LEAK |
+| Target rows, 30-minute horizon, 40-minute shift | LK103 CLEAR |
+| Unknown availability schedule | LK103 UNDETERMINED (`lag_unresolvable`) |
+
+The station-665 gap on September 16, 2020, at 04:20 NPT yielded LK101 LEAK
+for interpolation and CLEAR for forward fill. A different real bin labelled
+November 6, 2022, 13:50 NPT contains observations of 1.99300098419 m at
+13:50:00 and 2.00700092316 m at 13:56:34. Its complete mean is
+2.0000009536750003 m, so the original bin-start prediction precedes one of
+its contributing measurements by 6 minutes 34 seconds. LK103 proved LEAK
+at that exact origin under the declared completed-bin rule. Using the
+previous complete bin returned CLEAR.
+
+Supplementary LK204 checks copied the first actual training row of each
+panel verbatim to a distinct test position. All injected duplicates were
+proved LEAK; their original panel splits were CLEAR. To reproduce the
+single-backend check on an exported panel:
+
+```python
+import pandas as pd
+import chrona
+
+frame = pd.read_csv("local-results/real-station-panel/early-panel.csv", parse_dates=["t"],
+                    dtype={"station": str}, float_precision="round_trip")[["station", "t", "level", "y"]]
+train = list(range(1008))
+test = list(range(1008, 2016))
+with_duplicate = pd.concat([frame, frame.iloc[[train[0]]]], ignore_index=True)
+report = chrona.audit(with_duplicate, target="y", time="t", entity="station",
+                      split=(train, [*test, len(frame)]), detectors=["LK204"])
+print(report.to_json())
+```
+
+All 112 reports (including the supplementary duplicate controls) passed the
+report-v1 schema and canonical round-trip. Their 56 within-backend repeat
+pairs were byte-identical; all 28 cross-backend scenario pairs agreed in
+findings, evidence and scope except the backend field. The eight
+UNDETERMINED results are the intentional unknown publication schedule
+cases. The longest of these audits took 4.621 seconds.

@@ -4,31 +4,33 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 46 — complete (worker timeout and integrated real-data validation)
+**Micro-step:** 47 — complete (real station panel and availability validation)
 **Branch:** `stage-3/release`
-**Last gate:** step 46 (Python 3.12.3): 964 tests, 92.19% coverage,
+**Last gate:** step 47 retry (Python 3.12.3): 964 tests, 92.19% coverage,
 52 fast observations, false alarms 0, recall 1.000, undetermined 0.000,
-parity 1.000, determinism 1.000, max_s 4.366. Dedicated 20k × 50
-performance: pandas 20.816 s, polars 19.876 s. Step 37 full report at
-`fdea48f` remains the published benchmark.
-**Next turn:** step 47 — additional real-data scenarios including station
-panels, observation availability and controls.
+parity 1.000, determinism 1.000, max_s 4.117. Initial gate process was
+interrupted (exit 143). Step 46 dedicated performance check passed at
+20.816 s pandas and 19.876 s polars. Step 37 full report at `fdea48f`
+remains the published benchmark.
+**Next turn:** step 48 — investigate full-series runtime and configurable
+budget experience on realistic workloads.
 
 ## Resume here
 
-The maintainer reports 0.1.0 is live on PyPI. Step 46 corrected a reproduced
-worker timeout defect in the local source. The full station-594 integration
-returned identical repeated JSON on each backend and matching cross-backend
-findings. Linear interpolation produces LK101 and LK202 LEAK; the measured
-gap is 7h20m versus a required lower bound of 17h10m. Forward fill completes
-both detectors as CLEAR, with LK202 explicitly horizon-only. All eight
-reports, summaries and the gap plot are in
-`local-results/station-594/integrated-validation/`. The real audits used a
-300-second budget; the release thresholds remain unchanged.
+Step 47 exercised real station-594 and station-665 observations in two
+complete seven-day panels, an actual station-665 gap, an actual late
+observation and deliberate leakage controls. 112 schema-valid reports
+(56 byte-identical repeat pairs, 28 identical cross-backend finding/evidence
+pairs) are saved in `local-results/real-station-panel/`. The eight
+UNDETERMINED findings are deliberate undeclared-publication-schedule cases.
+All expected verdicts agreed. The new example and docs are tracked;
+`local-results/` is ignored to keep generated data and reports accessible
+locally without cluttering Git or committing supplied measurements.
 
-Step 47 expands real-data coverage to additional stations, panel features
-and availability-lag scenarios. Use actual supplied data and documented
-availability when present; label deliberately leaking controls separately.
+Step 48 investigates the full-series runtime of LK101 (step 46 used a
+300-second budget), with the existing release gate thresholds retained.
+The maintainer reports 0.1.0 published; the step 46 correction is local
+and a subsequent release remains outstanding.
 
 ## Stage map
 
@@ -141,7 +143,7 @@ Each number is one micro-step and stops for review.
 | 44 | Configure and verify release environments, pending trusted publishers and manual release build | publication reported by maintainer; configuration unverified | — | — |
 | 45 | Full station-594 preprocessing, notebook split/scaler and real-data report artifacts | done (gate passed on retry; limitations recorded) | this commit | [45](docs/learn/45-real-station-validation.md) |
 | 46 | Investigate worker timeout clock behavior, full-series LK101 repeatability and integrated LK101/LK202 on notebook split | done (gate and real replay green) | this commit | [46](docs/learn/46-integrated-river-validation.md) |
-| 47 | Additional real-data scenarios including station panels, lag availability and controls | pending | — | — |
+| 47 | Additional real-data scenarios including station panels, lag availability and controls | done (gate and real-data scenarios passed) | this commit | [47](docs/learn/47-real-station-panel.md) |
 | 48 | Investigate full-series runtime and default-budget experience on realistic workloads | pending | — | — |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
@@ -971,6 +973,50 @@ learning note 36 and this tracker.
   (concurrent with full river replay): pandas 20.816 s, polars 19.876 s;
   both below 30 s. No package publication in this micro-step.
 
+
+### 47 — Real station panels and availability scenarios (2026-12-30)
+
+- Station 665 has 312,837 raw rows, 372,111 ten-minute bins and 59,610
+  missing bins; no station-specific plausibility range was declared. The
+  594 notebook range was retained. The overlapping axis has 179,499 bins,
+  including 159,717 with observations at both stations. Selected first and
+  last complete disjoint seven-day windows, June 30–July 7 2022 and
+  October 21–28 2025; 1,008 origins per station per window. The raw CSVs
+  contain observation times and levels, and Note.xlsx reports ten-minute
+  cadence. The scanned inventory supplies year ranges; no actual receipt
+  timestamps or per-observation delivery schedule are available.
+- Both backends on both real panels: future peer LK205 LEAK; same-time
+  peer LK205 CLEAR and LK103 LEAK under the explicitly declared ten-minute
+  completed-bin policy; previous completed peer LK103/LK205 CLEAR. Shared
+  station IDs LEAK for `new_entities` and CLEAR for `future_time`. Disjoint
+  holdout LK203 CLEAR but held-out calibration LK205 LEAK; train-only
+  calibration CLEAR for both. Target-row horizon 3 with a ten-minute shift
+  LEAK; 40-minute shift CLEAR. Missing schedule shows LK103 UNDETERMINED
+  (`lag_unresolvable`). These are constructed scenarios on measured values.
+- Station-665 actual gap at 2020-09-16 04:20: LK101 interpolation LEAK,
+  depth lower bound one; forward fill CLEAR. Real bin at 2022-11-06 13:50
+  contains 1.99300098419 m at 13:50:00 and 2.00700092316 m at 13:56:34;
+  the completed mean 2.0000009536750003 m necessarily uses that later
+  observation. Selected it at first quantile of a complete 96-row window;
+  LK103 proves LEAK at 13:50 under bin-close policy and CLEAR for previous
+  complete bin. Supplementary LK204 controls copy one real training row
+  into a distinct test position; both backends prove LEAK and CLEAR on
+  the original panels, respectively.
+- Initial example run hit a Polars conversion dependency on optional Arrow
+  for pandas string extension columns. Switched to native scalar lists,
+  retained initial logs and reran. 112 schema-valid canonical reports,
+  56 byte-identical repeat pairs, 28 matching cross-backend scenario pairs;
+  144 findings: 56 LEAK, 80 CLEAR, eight intentional missing-schedule
+  UNDETERMINED. Longest run 4.621 s. Exported complete 665 grid, overlapping
+  grid, selected windows, report matrix and plots locally. Added
+  `/local-results/` to `.gitignore`: 338 generated artifacts were cluttering
+  Source Control; only the six step files are intended for commit.
+- Initial gate process terminated during tests with exit 143, without a
+  reported test failure. Retry: 964 passed in 162.26 s, coverage 92.19%,
+  52 observations, false alarms 0, recall 1.000, undetermined 0.000,
+  parity 1.000, determinism 1.000, max_s 4.117. No detector implementation
+  or threshold changed in step 47.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -1042,3 +1088,4 @@ learning note 36 and this tracker.
 | **Pending trusted publisher** | Account-scoped registration that creates a new index project on the first successful authorized upload. |
 | **Held-out forecast origin** | Timestamp of the last observation in a history window assigned to the notebook test partition. |
 | **Elapsed-time worker wait** | Isolated loky future wait bounded by elapsed time, unaffected by calendar clock correction. |
+| **Completed-bin availability** | Earliest declared use of a left-labelled ten-minute aggregate at its bin end, under an immediate-receipt assumption; actual delivery may be later. |
