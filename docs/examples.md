@@ -162,3 +162,40 @@ Both backends proved LEAK at `2024-11-13T07:00:00` for interpolation and
 CLEAR for forward fill. The interpolation uses the 07:10 reading, and
 LK101 measured a one-step depth lower bound. This demonstrates leakage in
 an actual held-out evaluation period.
+
+### Integrated feature-depth and gap replay
+
+Run `examples/river_integrated.py` against `processed-full.csv` from the
+previous example. It preserves the original 117,024 training and 52,731
+held-out forecast origins, the resampled observed levels, and the notebook's
+next-level labels. Each report runs LK101 before LK202 in the same audit.
+
+```bash
+python examples/river_integrated.py \
+  --processed local-results/station-594/full-validation/processed-full.csv \
+  --output local-results/station-594/integrated-validation \
+  --budget 300 --repeats 2
+```
+
+The script exports each run's canonical JSON and readable text and records
+elapsed time, verdicts, depth and within-backend byte equality in `summary.json`.
+The explicit 300-second audit budget accommodates the 179,499-row series;
+the benchmark's release thresholds are unchanged.
+
+After the elapsed-time worker correction (ADR-032), all eight runs completed
+with the 300-second budget. Each repeated report was byte-identical within
+its backend. The two backends' findings and evidence also agreed exactly.
+
+| Transform | LK101 | LK202 | Elapsed pandas (s) | Elapsed Polars (s) |
+|---|---|---|---|---|
+| Linear interpolation | LEAK | LEAK | 238.993, 233.724 | 123.133, 126.477 |
+| Forward fill | CLEAR | CLEAR | 109.028, 113.256 | 55.812, 55.949 |
+
+The leaking reports recorded a 102-step depth lower bound. From the last
+train origin at 2024-11-02 20:20 to the first test origin at 2024-11-03 03:40,
+the measured gap is 7h20m. LK202 proved it is shorter than the required
+17h10m lower bound (103 ten-minute steps, including the one-step horizon).
+For forward fill, LK101 compared 861,597 rows across all nine trials;
+LK202's CLEAR remains explicitly horizon-only because look-ahead depth
+was unmeasured. The full-series elapsed times justify the explicit budget;
+the 20,000 × 50 release performance check is a separate workload.

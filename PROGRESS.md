@@ -4,29 +4,31 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 45 — complete (real station validation; full-scale follow-up pending)
+**Micro-step:** 46 — complete (worker timeout and integrated real-data validation)
 **Branch:** `stage-3/release`
-**Last gate:** step 45 retry (Python 3.12.3): 961 tests, 92.19% coverage,
+**Last gate:** step 46 (Python 3.12.3): 964 tests, 92.19% coverage,
 52 fast observations, false alarms 0, recall 1.000, undetermined 0.000,
-parity 1.000, determinism 1.000, max_s 7.294. The first gate failed parity
-and determinism due to one transient LK101 timeout; both attempts are recorded.
-Step 37 full report at `fdea48f` remains the published benchmark.
-**Next turn:** step 46 — investigate full-scale timeout, clock behavior,
-repeatability and integrated gap measurement.
+parity 1.000, determinism 1.000, max_s 4.366. Dedicated 20k × 50
+performance: pandas 20.816 s, polars 19.876 s. Step 37 full report at
+`fdea48f` remains the published benchmark.
+**Next turn:** step 47 — additional real-data scenarios including station
+panels, observation availability and controls.
 
 ## Resume here
 
-The maintainer reports that 0.1.0 is live on PyPI. Step 44 release account
-configuration and the hosted manual build remain independently unverified.
-Step 45 validated the complete station-594 grid and original notebook split
-and scaler. All 22 canonical audit reports, processed CSV, plots and summaries
-are available locally in `local-results/station-594/full-validation/`.
-Both backends proved interpolation leakage inside the actual held-out test
-partition. A full Polars retry measured a 102-step (17-hour) look-ahead depth
-lower bound. Full pandas forward fill timed out, even at a larger budget.
-The initial fast gate also returned an early timeout and passed on retry.
-Investigate worker timeout accounting and full-series repeatability, then
-run the integrated LK101/LK202 audit on the notebook split. This is step 46.
+The maintainer reports 0.1.0 is live on PyPI. Step 46 corrected a reproduced
+worker timeout defect in the local source. The full station-594 integration
+returned identical repeated JSON on each backend and matching cross-backend
+findings. Linear interpolation produces LK101 and LK202 LEAK; the measured
+gap is 7h20m versus a required lower bound of 17h10m. Forward fill completes
+both detectors as CLEAR, with LK202 explicitly horizon-only. All eight
+reports, summaries and the gap plot are in
+`local-results/station-594/integrated-validation/`. The real audits used a
+300-second budget; the release thresholds remain unchanged.
+
+Step 47 expands real-data coverage to additional stations, panel features
+and availability-lag scenarios. Use actual supplied data and documented
+availability when present; label deliberately leaking controls separately.
 
 ## Stage map
 
@@ -138,8 +140,9 @@ Each number is one micro-step and stops for review.
 | 43 | Confirm hosted CI and nightly on the integrated revision; check publication prerequisites | done | this commit | [43](docs/learn/43-hosted-release-preflight.md) |
 | 44 | Configure and verify release environments, pending trusted publishers and manual release build | publication reported by maintainer; configuration unverified | — | — |
 | 45 | Full station-594 preprocessing, notebook split/scaler and real-data report artifacts | done (gate passed on retry; limitations recorded) | this commit | [45](docs/learn/45-real-station-validation.md) |
-| 46 | Investigate worker timeout clock behavior, full-series LK101 repeatability and integrated LK101/LK202 on notebook split | pending | — | — |
+| 46 | Investigate worker timeout clock behavior, full-series LK101 repeatability and integrated LK101/LK202 on notebook split | done (gate and real replay green) | this commit | [46](docs/learn/46-integrated-river-validation.md) |
 | 47 | Additional real-data scenarios including station panels, lag availability and controls | pending | — | — |
+| 48 | Investigate full-series runtime and default-budget experience on realistic workloads | pending | — | — |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -936,6 +939,38 @@ learning note 36 and this tracker.
   52 observations, false alarms 0, recall 1.000, undetermined 0.000, parity
   1.000, determinism 1.000, max_s 7.294. No threshold was modified.
 
+
+### 46 — Worker timeout correction and integrated real-data replay (2026-12-29–30)
+
+- Red regression simulated advancing joblib's callback calendar clock;
+  the 10 s budget reported timeout after 0.068856731 elapsed s. The exact
+  cause of every earlier historical timeout remains unverified.
+- ADR-032 replaces `Parallel` callback waits with a direct reusable loky
+  process executor per calling thread and process ID. Future waits use
+  elapsed time. Failed calls retire the worker. The genuine timeout,
+  worker termination/recovery and concurrent-audit tests passed (11 runner
+  tests). The successful full-series path uses the new elapsed-time wait;
+  final worker-failure cleanup refinements were tested at the gate.
+- Replayed LK101 plus LK202 together on 179,499 observed bins, the exported
+  notebook labels and original 117,024 train/52,731 test origins, with a
+  300-second budget. Both pandas linear runs (238.993, 233.724 s) and
+  Polars linear runs (123.133, 126.477 s) returned LEAK for both detectors.
+  Depth lower bound 102, cutoff 2024-02-21 14:50, affected 13:40;
+  actual gap 7h20m < required minimum 17h10m. Both pandas forward-fill
+  runs (109.028, 113.256 s) and Polars forward-fill runs (55.812, 55.949 s)
+  returned CLEAR for both checks; LK202 explicitly horizon-only.
+- Four repeat pairs were byte-identical; pandas/polars findings and scope
+  except backend were identical for both transforms. All eight reports
+  passed report-v1 schema and canonical serialization checks. Local outputs
+  and actual split plot are in `local-results/station-594/integrated-validation/`.
+  The default budget remains too short for some full-series workloads;
+  step 48 records a runtime investigation without changing gate thresholds.
+- `make gate`: 964 passed in 168.51 s, coverage 92.19%, 52 observations,
+  false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
+  determinism 1.000, max_s 4.366. Dedicated uninstrumented performance
+  (concurrent with full river replay): pandas 20.816 s, polars 19.876 s;
+  both below 30 s. No package publication in this micro-step.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -1006,3 +1041,4 @@ learning note 36 and this tracker.
 | **UV_PYTHON** | Explicit uv interpreter selection, overriding the repository's local `.python-version` pin in workflow jobs. |
 | **Pending trusted publisher** | Account-scoped registration that creates a new index project on the first successful authorized upload. |
 | **Held-out forecast origin** | Timestamp of the last observation in a history window assigned to the notebook test partition. |
+| **Elapsed-time worker wait** | Isolated loky future wait bounded by elapsed time, unaffected by calendar clock correction. |

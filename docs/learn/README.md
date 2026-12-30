@@ -96,3 +96,4 @@ The repository root's `PROGRESS.md` records completed commits and the next step.
 - [42 — CI Python matrix](42-ci-python-matrix.md)
 - [43 — Hosted release preflight](43-hosted-release-preflight.md)
 - [45 — Real station validation](45-real-station-validation.md)
+- [46 — Worker timeouts and integrated river validation](46-integrated-river-validation.md)

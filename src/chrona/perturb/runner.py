@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import copy
+import os
 import time
 from dataclasses import dataclass
+from threading import local
 from typing import Any, Literal
 
-from joblib import Parallel, delayed
+from joblib.externals.loky import ProcessPoolExecutor
 
 from chrona.backends._common import canonical_fingerprint
 from chrona.report import Reason
@@ -35,8 +37,24 @@ class RunResult:
         }[self.status]
 
 
-def _invoke(fn: Any, payload: Any) -> Any:
-    return fn(payload)
+class _WorkerState(local):
+    # Each calling thread owns its worker, so timing out one audit cannot kill
+    # a concurrent audit or another library's shared joblib executor.
+    executor: Any = None
+    pid: int | None = None
+
+
+_worker = _WorkerState()
+
+
+def _get_worker() -> Any:
+    pid = os.getpid()
+    if _worker.executor is None or _worker.pid != pid:
+        # A direct loky executor with one worker still runs in a child process.
+        # Reuse it across trials and reap idle workers after five minutes.
+        _worker.executor = ProcessPoolExecutor(max_workers=1, timeout=300)
+        _worker.pid = pid
+    return _worker.executor
 
 
 def _is_timeout(exc: BaseException) -> bool:
@@ -49,14 +67,24 @@ def run_once(fn: Any, payload: Any, *, timeout_s: float) -> RunResult:
     if timeout_s <= 0:
         return RunResult("timeout", message="time budget exhausted")
     started = time.perf_counter()
+    executor = None
     try:
-        # n_jobs=1 selects joblib's SequentialBackend, which silently ignores
-        # ``timeout``. Two workers (only one task is submitted) keeps the loky
-        # backend and its timeout/termination behaviour.
-        values = Parallel(n_jobs=2, backend="loky", timeout=timeout_s)(
-            [delayed(_invoke)(fn, copy.deepcopy(payload))]
-        )
+        executor = _get_worker()
+        isolated_payload = copy.deepcopy(payload)
+        elapsed = time.perf_counter() - started
+        if elapsed >= timeout_s:
+            return RunResult(
+                "timeout", message="time budget exhausted before submission", duration_s=elapsed
+            )
+        future = executor.submit(fn, isolated_payload)
+        # Future.result uses an elapsed-time condition wait. Parallel's
+        # callback timeout uses the adjustable calendar clock instead.
+        remaining = timeout_s - (time.perf_counter() - started)
+        value = future.result(timeout=max(0.0, remaining))
     except Exception as exc:
+        if executor is not None:
+            _worker.executor = None
+            executor.shutdown(wait=True, kill_workers=True)
         duration = time.perf_counter() - started
         if _is_timeout(exc):
             return RunResult("timeout", message=f"exceeded {timeout_s:.3f}s", duration_s=duration)
@@ -66,7 +94,7 @@ def run_once(fn: Any, payload: Any, *, timeout_s: float) -> RunResult:
             duration_s=duration,
         )
     duration = time.perf_counter() - started
-    return RunResult("ok", value=values[0], duration_s=duration)
+    return RunResult("ok", value=value, duration_s=duration)
 
 
 def run_deterministic(fn: Any, payload: Any, *, timeout_s: float) -> RunResult:

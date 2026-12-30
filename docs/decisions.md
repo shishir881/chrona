@@ -738,3 +738,28 @@ report pair for diagnosis. The original failed grid remains recorded;
 the timing regression is a verified defect, although the original mismatch
 cannot be attributed conclusively from its missing payloads. Gate
 thresholds are unchanged.
+
+---
+
+## ADR-032 — Elapsed-time worker timeout accounting
+
+**Context.** Step 45 recorded original-transform timeouts substantially
+shorter than the configured budget, including a 24-row benchmark whose
+repeat proved LEAK. Joblib's `Parallel` callback checks `time.time()` against
+its completion counter. A regression with simulated forward calendar-clock
+adjustments produced a 10-second timeout after 0.069 elapsed seconds.
+
+**Decision.** Use joblib's vendored loky `ProcessPoolExecutor` directly,
+with one reusable worker per calling thread and process ID. Submit the
+copied payload and wait on its future with the remaining elapsed-time
+budget. A failed call shuts down its worker and a subsequent call creates a
+fresh executor. The thread-owned pool avoids interrupting another audit's
+worker when one call fails. Idle workers exit after five minutes.
+
+**Consequences.** Calendar-clock corrections no longer drive the callback
+timeout. Actual timeouts and worker crashes remain explicit failures and
+execution remains isolated. Concurrent audits retain independent workers.
+Memory transport uses loky's ordinary serialization; the existing
+performance gate remains applicable without any threshold change. The
+clock regression confirms a defect in the previous path; the exact cause of
+each historical timeout cannot be independently established.
