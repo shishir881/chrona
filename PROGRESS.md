@@ -4,51 +4,48 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 56 — LK101 conditional coverage complete (green)
+**Micro-step:** 57 — panel scope red recipes and expanded review (expected red)
 **Branch:** `stage-3/release`
 **Last gate:** step 56 (Python 3.12.3): 1073 tests, 92.31% coverage,
 64 fast observations, zero false alarms, recall/parity/determinism 1.000,
-undetermined 0.000, max_s 4.493. Dedicated 20k × 50 performance:
-pandas 18.948 s, polars 28.234 s (review flag); isolated repeat 19.205 s
-and 15.693 s. Both runs passed the cap with 15 completed trials.
+undetermined 0.000, max_s 4.493. Dedicated 20k × 50 repeat:
+pandas 19.205 s, polars 15.693 s; both passed with 15 completed trials.
 The step 52 published full grid at `decf7da` predates these corrections.
-**Next turn:** step 57 — pooled-panel LK201/LK202 red recipes and controls.
+**Next turn:** step 58 — implement the declared LK201/LK202 split scope.
 
 ## Resume here
 
-Step 56 corrected the three conditional LK101 recipe pairs. ADR-037
-retains the three original quantile boundaries, adds bounded final-usable,
-unusual-value/movement and seeded gap boundaries per entity, and runs
-supplemental flip and noise trials (missing fallback if neither is effective).
-Reports disclose eligible, planned and tested boundaries, runnable and
-completed trials, and sampled coverage. CLEAR is confined to completed
-perturbations. The finite selection cannot certify arbitrary future
-independence; it now catches the review's direct counterexamples and the
-zero-valued source and unusual incoming movement regressions.
+Step 57 independently assessed the expanded external review using the current
+candidate at `f389082`. The original review archive was not found locally;
+reproductions from the supplied descriptions are in
+`local-results/review-step57/`. Step 56 fixed the cited late and rare
+conditional recipe cases and now reports finite cutoff coverage, but sparse
+missing-value fills, target availability, business-day gap semantics,
+NumPy split arrays and panel-budget enforcement remain verified issues.
+The detailed review classification is in the step 57 log below.
 
-The first expanded runtime check exceeded 30 seconds while building
-trials. Finite Float64 batched alteration and reuse of verified row
-positions restored the cap while preserving exact scalar outputs, seeds,
-dtype guards and the conservative missing-entity fallback. The final gate
-passes all 64 observations and 1073 tests. A representative full-mode
-ten-entity, daily, horizon-24, seed-2 run passed all 12 conditional
-observations (maximum case time 28.825 s). Repeated dedicated performance
-runs both met the 30-second cap; one Polars run triggered the 25-second
-review flag. Artifacts: `local-results/review-step56/`.
+ADR-038 defines an explicit `split_scope="global"` for pooled training and
+`split_scope="entity"` for independent per-entity models. An undeclared
+shared-entity panel must be inconclusive where the two interpretations
+disagree; preserve single-series, disjoint holdout and unambiguous behavior.
+Step 57 registered pooled leak, pooled honest and independent-model control
+recipes for LK201 and LK202. Their exact fixture geometry passed for all
+regimes/backends. The explicit argument is currently unsupported, so the
+targeted 12 observations are red; four independent undeclared-scope
+assertions also failed because both detectors returned CLEAR.
 
-Next (57): establish red pooled-panel LK201/LK202 recipes and controls.
-Step 54 proved that February test origins can precede April training rows
-when the current entity-scoped check returns CLEAR. A globally trained model
-requires a shared chronological split; independent models may legitimately
-use separate ranges. Declare and test the distinction before implementing
-the scope contract in step 58. Do not publish until the pooled-panel
-blocker and remaining review work are addressed and the complete release
-validation is rerun.
+Next (58): implement the ADR-038 scope contract through the API, AuditContext,
+engine, configuration, split detectors, report scope and docs. Repeat the
+targeted benchmark, undeclared-scope assertions, existing split detector
+tests and gate. Preserve verdict proof evidence, native temporal precision,
+horizon-plus-depth logic and the existing thresholds. Business-day
+observation-step arithmetic is a separate upcoming correction.
 
-Step 53 prepared the patch and the release branch was pushed. Hosted
-validation is deferred pending the review corrections. PyPI still has
-version 0.1.0. Step 51's native LK103 regression remains green; the full
-benchmark report must be refreshed after the review changes.
+The expanded review confirmed additional release blockers and improvements,
+queued in steps 59–73 below. PyPI still contains version 0.1.0, and the existing
+tag-triggered release workflow succeeded. Do not move the published tag or
+publish the prepared patch until the confirmed blockers and complete
+release validation are resolved.
 
 ## Stage map
 
@@ -171,11 +168,23 @@ Each number is one micro-step and stops for review.
 | 54 | Verify external review and reproduce conditional and pooled-panel failures | done (expected red) | this commit | [54](docs/learn/54-external-review-verification.md) |
 | 55 | LK101 conditional late/rare dependency red recipes and honest controls | done (red) | this commit | [55](docs/learn/55-lk101-conditional-red-recipes.md) |
 | 56 | LK101 cutoff coverage, truthful reporting, performance and green recipes | done (green; performance review flag recorded) | this commit | [56](docs/learn/56-lk101-cutoff-coverage.md) |
-| 57 | LK201/LK202 pooled panel red recipes, independent-model controls and split-scope contract | pending | — | — |
+| 57 | LK201/LK202 pooled panel red recipes, independent-model controls and expanded review | done (red) | this commit | [57](docs/learn/57-panel-scope-red-and-review.md) |
 | 58 | LK201/LK202 implement and document declared split scope | pending | — | — |
-| 59 | Add promised hypothesis properties for look-ahead, depth, ordering, and parity | pending | — | — |
-| 60 | Evaluate safe row-subset alignment for common causal drop-null transforms | pending | — | — |
-| 61 | Revalidate revised candidate against full grid, backend-only wheels and hosted workflows | pending | — | — |
+| 59 | LK202 irregular observation-step and business-day red recipes | pending | — | — |
+| 60 | LK202 observation-step gap contract and implementation | pending | — | — |
+| 61 | LK101 target-availability red recipes and label-passthrough controls | pending | — | — |
+| 62 | LK101 target availability in observation steps and deterministic evidence | pending | — | — |
+| 63 | LK101 sparse missing-origin and panel-budget red regressions | pending | — | — |
+| 64 | LK101 missing-origin coverage and bounded lazy trial construction | pending | — | — |
+| 65 | Accept validated NumPy integer split index arrays from sklearn | pending | — | — |
+| 66 | CLI configuration errors, scoped strict exit behavior, version and DatetimeIndex guidance | pending | — | — |
+| 67 | LK102 supervised transformer and fitted preprocessing-prefix red recipes | pending | — | — |
+| 68 | LK102 supervised refit and fitted preprocessing-prefix support | pending | — | — |
+| 69 | Add promised hypothesis properties for look-ahead, depth, ordering, and parity | pending | — | — |
+| 70 | Evaluate safe row-subset alignment for common causal drop-null transforms | pending | — | — |
+| 71 | Include the published report schema in the wheel and verify metadata | pending | — | — |
+| 72 | Gate integrity regression for unexpected OUT_OF_SCOPE on in-scope benchmark controls | pending | — | — |
+| 73 | Revalidate revised candidate against full grid, real data, backend-only wheels and hosted workflows | pending | — | — |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -1353,6 +1362,58 @@ learning note 36 and this tracker.
   and hosted validation remain for the release revalidation step. The
   pooled-panel LK201/LK202 issue is still a release blocker.
 
+### 57 — Panel scope red recipes and expanded external review (2026-12-31)
+
+- Independently validated the expanded review against `f389082`. The
+  reviewer describes the older `d6d5a3f` branch and 1005-test gate.
+  Step 56's 1073-test / 64-observation gate is the latest green gate.
+  The named `chrona_review_probes.zip` was not present locally, so these
+  are independent reconstructions from the supplied descriptions,
+  not execution of the reviewer's exact 80 probes. Requested the archive.
+- Scope contract ADR-038: explicit global training scope for pooled
+  models; explicit entity scope for independent models. Undeclared
+  shared-entity panels with conflicting outcomes are inconclusive.
+  No universal assumption of independence or pooled training.
+- Added pooled leak, pooled chronology control and independent control
+  cases for LK201 and LK202. On pooled LK201 the correct model training
+  window overlaps evaluation; on LK202 the global gap is too short even
+  though individual entity gaps equal the horizon. The same staggered
+  input is honest for independent models. Full regime geometry and
+  harness tests: 35 passed in 2.84 s. Registry minima: 76 fast, 2736 full.
+- Targeted benchmark: 12 observations, all UNDETERMINED because the
+  step 58 `split_scope` argument is still unsupported. Recall 0.000,
+  undetermined 1.000, determinism 0.000, parity 1.000, false alarms 0.
+  Separate direct assertions without the new argument failed on all four
+  detector/backend combinations (4 failed in 1.05 s): current CLEAR,
+  required UNDETERMINED for undeclared conflicting scopes. Red is expected.
+  Ruff, format and strict mypy passed. The detector code is unchanged.
+
+#### Expanded review findings (current candidate)
+
+| Claim | Finding and action |
+|---|---|
+| LK101 fixed quantiles, late/rare leads | Step 56 fixed the cited cases with added bounded cutoffs, explicit coverage and precise README claim. Finite perturbation coverage still has limits. |
+| Sparse bfill/interpolation | Confirmed on both backends for five missing rows at 7, 20, 42, 51, 84 among 100 observations. Both transforms return CLEAR; seeds 42 and 13 have missing origins hit by the plan and return LEAK. Altering only source row 43 changes affected row 42 from 43 to 1043 (bfill) and 42 to 542 (linear interpolation). Steps 63–64. |
+| Target availability | Confirmed: feature alias of y and y.shift(1) both CLEAR with origin semantics and horizon 7. At origin 10, label rows 10 and 9 become available at origins 17 and 16, respectively; changing only those labels changes the feature. y.shift(7) is a correct CLEAR control (label row 3 available at origin 10). Explicit label-as-feature dependency differs from proposed statistical target-echo probes and from passing the named label output column through unchanged. Steps 61–62. |
+| LK202 business-day gap | Confirmed: train ends Fri Jan 5, test starts Thu Jan 11, four observed steps; elapsed six days satisfies inferred five-day requirement incorrectly for a five-observation horizon. Five-step control is CLEAR. Steps 59–60: define observed-step arithmetic while distinguishing declared calendar cadence and missing observations. |
+| LK201 pooled panel | Confirmed, red recipes added here. Step 58. |
+| LK204 copied values at a new timestamp | Confirmed CLEAR under documented complete-row equality; different timestamps are different rows. Time-excluding identity requires a user-declared sample identity rule, since identical readings can be legitimate. No automatic time exclusion or near-duplicate expansion. |
+| CLI exit semantics | Mistyped time column exits 0 with OUT_OF_SCOPE, a dangerous configuration-error distinction; strict LK201-only CLEAR exits 2 because unmeasured depth is applied globally. Both are currently tested/documented behavior, so refine deliberately in step 66. Retain the meaningful strict LK202 horizon-only refusal from ADR-004 and documented non-strict report semantics for genuine inconclusive audits. |
+| Panel budget | Confirmed on 40 entities × 60 rows: a 0.2 s budget took 3.067 s before code_timeout during eager base-trial construction. Exact reported 200/500-entity timings were not reproduced. Steps 63–64: bounded lazy generation/checkpoints. A simultaneous multi-entity perturbation requires proof that all changed rows are future relative to each compared origin; avoid conflating independent per-entity evidence with cross-entity dependencies. |
+| sklearn splits | Both backends reject TimeSeriesSplit NumPy integer arrays as SPLIT_INVALID; equivalent Python integer lists are CLEAR. Step 65. Multi-fold/three-way workflows are separate API extensions, not a wrong single-split verdict. |
+| LK102 supervised steps and full pipeline | SelectKBest yields code_crashed (estimator requires y); predictor-ending Pipeline yields documented PIPELINE_UNSUPPORTED. Steps 67–68: perform supervised clone refits with the appropriate target and audit the actually fitted preprocessing prefix, preserving the three-way rule and never fitting a predictor. |
+| Row drops / DatetimeIndex | Documented UNDETERMINED for row-count change, verified in step 54; safe stable subsets require key-based alignment and changed membership must remain inconclusive (step 70). DatetimeIndex-only time returns OUT_OF_SCOPE with missing time column; give a reset-index hint in step 66, preserve explicit time column contract. |
+| Hypothesis / mutation checks | No Hypothesis imports in project tests; generated properties remain needed (step 69). Reviewer's mutation and cross-entity attribution examples require the missing archive; existing LK205 in-family benchmark passed. |
+| Benchmark and gate | Current published 1872-observation report at clean `decf7da` accurately identifies its older source. The expanded full grid must rerun before release (step 73). Additional harness defect: two in-scope controls returning OUT_OF_SCOPE, two correct leaks produce zero gate failures despite control_mismatches=2. Step 72 will reject unexpected out-of-scope controls without lowering existing thresholds. |
+| Determinism | Step 37's original mismatched payloads remain unavailable. Related timing-dependent probe schedule was reproduced and fixed; two later full grids and current fast gate passed. No new mismatch was observed here. |
+| LK103 nanosecond phase | Fixed in step 51, regression tests remained green through step 56. |
+| CLI --version / shipped schema | --version exits 3 (unknown option); prepared 0.1.1 wheel lacks schema assets. Steps 66 and 71. No published API promise of a bundled schema currently. |
+| Broad exception catches | 20 confirmed, including deliberate worker/engine failure containment. LK205 marks alteration exceptions as incomplete. Blanket removal would undermine explicit inconclusive verdicts; inspect specific suppressed failures as they arise. |
+| Hosted / PyPI / tag | Public PyPI metadata confirms published 0.1.0 at `a716974`; tagged workflow 52481182184 succeeded. Remote stage branch at `1a1ee76`, no workflows for local `f389082`, no v0.1.1 tag. Preserve the published v0.1.0 tag; patch publication remains blocked. |
+
+The user-supplied independent probes, when available, should join the
+regression and release verification work. No gate thresholds were lowered.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -1434,3 +1495,4 @@ learning note 36 and this tracker.
 | **Conditional look-ahead** | A future dependency active only on some input rows or conditions; a finite cutoff schedule may miss its affected rows. |
 | **Active origin** | A prediction row where a conditional feature uses a particular dependency, which may occur outside sampled cutoff boundaries. |
 | **Usable cutoff boundary** | A distinct timestamp with at least one later timestamp in its entity; coverage counts compare planned and tested usable boundaries. |
+| **Split scope** | The declared training arrangement that determines whether train/test timestamps must be ordered globally or within each independently fitted entity. |

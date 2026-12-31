@@ -909,3 +909,35 @@ missing alteration still rebuilds from `None` at selected positions to
 retain backend null semantics. Other scalar types and nonfinite values use
 the existing path. The schema and outside-window guard still checks every
 trial.
+
+---
+
+## ADR-038 — Declared temporal split scope
+
+**Context.** LK201 and LK202 currently compare overlapping panel entities
+separately. A pooled estimator may train on April observations of one
+entity while predicting February observations of another. The same split
+can be honest if each entity has an independently fitted model. An entity
+column alone does not establish which training arrangement the user used.
+
+**Decision.** Add an optional `split_scope` declaration with `global` for
+a pooled training set and `entity` for independently fitted entity models.
+An explicit global scope compares the supplied train and test partitions
+across entities. An explicit entity scope compares each test entity's own
+train and test ranges; missing required training context is inconclusive.
+Entity scope requires an entity column and is applicable to `future_time`.
+Retain global scope for `new_entities` and splits with disjoint entity sets
+when no explicit independent scope is supplied. When a shared-entity panel
+has no declared scope, check both interpretations. Where they agree, retain
+the previous entity-scoped finding. Where they disagree or an interpretation
+cannot be decided, report `UNDETERMINED` with the missing scope context,
+unless both interpretations independently confirm a violation. A single
+entity or a frame without an entity column needs no scope distinction.
+
+**Consequences.** Pooled leakage can have exact train/test timestamp or gap
+evidence; independent-model controls on the same staggered data remain
+honest. Ambiguous scope cannot silently imply independence. The declaration
+must be available in the API, configuration and report scope. Step 58
+implements this contract; the step 57 recipes deliberately exercise the
+missing public argument. The separate observed-step gap correction will
+address irregular calendars without changing this model-scope decision.

@@ -8,6 +8,7 @@ earlier than the latest train row; the control is chronological.
 from __future__ import annotations
 
 from benchmarks.base import Case, CaseInputs, Regime, synth_frame
+from benchmarks.recipes._panel_scope import panel_scope_case
 from chrona.context import SplitIndices
 from chrona.report import Verdict
 
@@ -48,4 +49,9 @@ def _build(*, shuffled: bool) -> Case:
 
 LEAK = _build(shuffled=True)
 CONTROL = _build(shuffled=False)
-ALL_CASES = (LEAK, CONTROL)
+PANEL_CASES = (
+    panel_scope_case("LK201", "pooled-leak"),
+    panel_scope_case("LK201", "pooled-control"),
+    panel_scope_case("LK201", "independent-control"),
+)
+ALL_CASES = (LEAK, CONTROL, *PANEL_CASES)

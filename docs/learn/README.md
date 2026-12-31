@@ -107,3 +107,4 @@ The repository root's `PROGRESS.md` records completed commits and the next step.
 - [54 — External review verification](54-external-review-verification.md)
 - [55 — Conditional LK101 red recipes](55-lk101-conditional-red-recipes.md)
 - [56 — LK101 cutoff coverage](56-lk101-cutoff-coverage.md)
+- [57 — Panel scope red recipes and expanded review](57-panel-scope-red-and-review.md)

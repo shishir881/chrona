@@ -30,8 +30,8 @@ GATE_CONFIG = ROOT / "benchmarks" / "gate.toml"
 REPORT_SCHEMA = ROOT / "docs" / "schema" / "report-v1.json"
 RESULTS = ROOT / "benchmarks" / "results" / "gate.json"
 FULL_SEED_OFFSETS = (0, 1, 2)
-MIN_FULL_OBSERVATIONS = 2304
-MIN_FAST_OBSERVATIONS = 64
+MIN_FULL_OBSERVATIONS = 2736
+MIN_FAST_OBSERVATIONS = 76
 
 
 @dataclass(frozen=True)
