@@ -4,14 +4,14 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 54 — external review verified; release blocked (expected red)
+**Micro-step:** 55 — conditional LK101 benchmark recipes complete (expected red)
 **Branch:** `stage-3/release`
 **Last gate:** step 53 (Python 3.12.3): 1030 tests, 92.17% coverage,
 52 fast observations, zero false alarms, recall/parity/determinism 1.000,
 undetermined 0.000, max_s 4.431. Full grid at `decf7da` (step 52):
 1872 observations, zero errors and mismatches, max_s 13.314.
 Dedicated 20k × 50 performance: pandas 17.392 s, polars 16.700 s.
-**Next turn:** step 55 — add LK101 conditional-leak red recipes and controls.
+**Next turn:** step 56 — correct LK101 cutoff coverage and report its limits.
 
 ## Resume here
 
@@ -26,13 +26,24 @@ that independence without a declaration. LK202 also returned CLEAR on the
 same split. Do not publish the prepared 0.1.1 candidate until these scope and
 coverage issues are addressed and the release gates are rerun.
 
-Next (55): add paired conditional future-read and honest-control recipes and
-run the targeted benchmark red. The subsequent green step must preserve
-deterministic evidence, use a budget-aware cutoff strategy, include the final
-usable boundary, keep the performance cap and explicitly communicate the
-limits of finite perturbations. A finite sampling plan cannot establish
-unconditional causal independence for arbitrary transform code. Record the
-coverage contract in the ADR log before changing verdict semantics.
+Step 55 added three paired LK101 recipes: lead/lag active from zero-based
+origin 80, lead/lag active from origin 98, and lead/lag active only at an
+isolated large observation at origin 41. All use 100 observations per entity.
+Independent recipe tests validate every feature value, key alignment, and
+identical input data across both backends and all regimes. The targeted
+benchmark returned CLEAR on all six leak observations and CLEAR on all six
+honest controls. The expanded fast benchmark ran 64 observations and failed
+recall (0.812 overall; 0.500 for LK101). The full observation minimum is
+now 2304. Artifacts: `local-results/review-step55/`.
+
+Next (56): correct LK101 cutoff coverage. Preserve deterministic evidence,
+use a budget-aware strategy, include the final usable boundary, keep the
+performance cap and explicitly communicate the limits of finite
+perturbations. A finite sampling plan cannot establish unconditional causal
+independence for arbitrary transform code. Record the coverage contract in
+the ADR log before changing verdict semantics. Repeat the conditional
+benchmark, original detector tests, full fast gate and dedicated runtime
+check while keeping all gate thresholds.
 
 Step 53's local prep is complete. The remote stage branch now points to
 `511c0c5`; no hosted workflow run or open integration PR was found for that
@@ -160,7 +171,7 @@ Each number is one micro-step and stops for review.
 | 52 | Validate the release candidate against the full benchmark grid, clean backend-only wheels and real reports | done (local) | this commit | [52](docs/learn/52-release-candidate-validation.md) |
 | 53 | Prepare patch release and verify hosted validation | local prep done; hosted deferred pending review fixes | 511c0c5 | [53](docs/learn/53-patch-release-preparation.md) |
 | 54 | Verify external review and reproduce conditional and pooled-panel failures | done (expected red) | this commit | [54](docs/learn/54-external-review-verification.md) |
-| 55 | LK101 conditional late/rare dependency red recipes and honest controls | pending | — | — |
+| 55 | LK101 conditional late/rare dependency red recipes and honest controls | done (red) | this commit | [55](docs/learn/55-lk101-conditional-red-recipes.md) |
 | 56 | LK101 cutoff coverage, truthful reporting, performance and green recipes | pending | — | — |
 | 57 | LK201/LK202 pooled panel red recipes, independent-model controls and split-scope contract | pending | — | — |
 | 58 | LK201/LK202 implement and document declared split scope | pending | — | — |
@@ -1280,6 +1291,30 @@ learning note 36 and this tracker.
 - Release preparation is on hold. Steps 55–61 record the newly verified
   work before implementation. No thresholds were changed.
 
+### 55 — Conditional LK101 red recipes (2026-12-31)
+
+- Registered three leak/control pairs on the same 100 observations per
+  entity: a lead versus lag from origin 80, a lead versus lag from origin
+  98, and a lead versus lag only at the large observation (x=1000) at
+  origin 41. Outside active origins the feature equals the current x.
+  Each recipe supports all horizon, frequency, panel and seed regimes.
+- Independent recipe-value tests initially found that panel synthesis uses
+  globally increasing x values, which would create extra threshold events.
+  The rare-event recipe now uses per-entity ordinal values with one large
+  event; the original shared synthetic builder and other recipes retain
+  their behavior. All 35 recipe/harness tests passed in 7.59 s.
+- Targeted benchmark red (12 observations): all six leak cases returned
+  CLEAR, all six honest controls returned CLEAR. False alarms 0, recall
+  0.000, undetermined 0.000, parity/determinism 1.000, max_s 5.658.
+- Expanded fast benchmark red (64 observations): recall 0.812 overall,
+  LK101 recall 0.500, other detector recalls 1.000, false alarms 0,
+  undetermined 0.000, parity/determinism 1.000, max_s 4.586. Raised the
+  minimum observation counts to 64 fast and 2304 full for 32 registered
+  recipes. The protected verdict and runtime thresholds are unchanged.
+- Lint, format and strict mypy passed. The red benchmark is intentional;
+  detector source is unchanged in this recipe step. Logs and observations:
+  `local-results/review-step55/`. Step 56 is the green correction.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -1359,3 +1394,4 @@ learning note 36 and this tracker.
 | **Release candidate** | A specific audited revision and built wheel whose validation evidence is recorded before publication. |
 | **Patch release** | A version increment that packages the verified corrections to the existing v0.1 behavior. |
 | **Conditional look-ahead** | A future dependency active only on some input rows or conditions; a finite cutoff schedule may miss its affected rows. |
+| **Active origin** | A prediction row where a conditional feature uses a particular dependency, which may occur outside sampled cutoff boundaries. |

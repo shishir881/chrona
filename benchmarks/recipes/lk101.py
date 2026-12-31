@@ -7,10 +7,13 @@ past rows only.
 - pair 1: ``shift(-1)`` lead vs ``shift(1)`` lag;
 - pair 2: centered rolling mean vs trailing rolling mean;
 - pair 3: whole-series mean vs causal expanding mean.
+- conditional pairs: future leads vs causal lags active late in a series,
+  at its final usable origin, or at an isolated large observation.
 """
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 import narwhals as nw
@@ -19,6 +22,7 @@ from benchmarks.base import Case, CaseInputs, Regime, synth_frame
 from chrona.report import Verdict
 
 ROWS = 24
+CONDITIONAL_ROWS = 100
 
 
 def _select_feature(data: Any, feature: nw.Expr) -> Any:
@@ -72,11 +76,32 @@ def causal_mean(data: Any) -> Any:
     return _select_feature(data, x - (x.cum_sum() / x.cum_count()).over("entity"))
 
 
-def _build(*, case_id: str, leak: bool, transform_fn: Any) -> Case:
+def _conditional_feature(data: Any, *, start: int | None, leak: bool) -> Any:
+    """Use a lead or lag only at the selected prediction origins."""
+
+    frame = nw.from_native(data).sort(["entity", "t"])
+    x = nw.col("x")
+    active = x > 500 if start is None else nw.col("t").cum_count().over("entity") > start
+    shifted = x.shift(-1 if leak else 1).over("entity")
+    feature = nw.when(active).then(shifted).otherwise(x)
+    return frame.select("entity", "t", feature.alias("feature")).to_native()
+
+
+def _build(
+    *, case_id: str, leak: bool, transform_fn: Any, rows: int = ROWS, rare_event: bool = False
+) -> Case:
     def build(seed: int, backend: str, regime: Regime | None = None) -> CaseInputs:
         del seed
+        data = synth_frame(backend, rows=rows, entities=("A",), regime=regime)
+        if rare_event:
+            x = (nw.col("t").cum_count().over("entity") - 1).cast(nw.Float64)
+            data = (
+                nw.from_native(data)
+                .with_columns(nw.when(x == 41).then(nw.lit(1000.0)).otherwise(x).alias("x"))
+                .to_native()
+            )
         return CaseInputs(
-            data=synth_frame(backend, rows=ROWS, entities=("A",), regime=regime),
+            data=data,
             kwargs={
                 "target": "y",
                 "time": "t",
@@ -126,6 +151,32 @@ GLOBAL_MEAN_CONTROL = _build(
     leak=False,
     transform_fn=causal_mean,
 )
+
+
+def _conditional_pair(*, name: str, start: int | None) -> tuple[Case, Case]:
+    return (
+        _build(
+            case_id=f"lk101-conditional-{name}-leak",
+            leak=True,
+            transform_fn=partial(_conditional_feature, start=start, leak=True),
+            rows=CONDITIONAL_ROWS,
+            rare_event=start is None,
+        ),
+        _build(
+            case_id=f"lk101-conditional-{name}-control",
+            leak=False,
+            transform_fn=partial(_conditional_feature, start=start, leak=False),
+            rows=CONDITIONAL_ROWS,
+            rare_event=start is None,
+        ),
+    )
+
+
+CONDITIONAL_CASES = (
+    *_conditional_pair(name="late", start=80),
+    *_conditional_pair(name="tail", start=98),
+    *_conditional_pair(name="rare", start=None),
+)
 ALL_CASES = (
     SHIFT_LEAK,
     SHIFT_CONTROL,
@@ -133,4 +184,5 @@ ALL_CASES = (
     ROLLING_CONTROL,
     GLOBAL_MEAN_LEAK,
     GLOBAL_MEAN_CONTROL,
+    *CONDITIONAL_CASES,
 )
