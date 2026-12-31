@@ -4,35 +4,42 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 53 — local patch preparation complete; hosted validation blocked
+**Micro-step:** 54 — external review verified; release blocked (expected red)
 **Branch:** `stage-3/release`
 **Last gate:** step 53 (Python 3.12.3): 1030 tests, 92.17% coverage,
 52 fast observations, zero false alarms, recall/parity/determinism 1.000,
 undetermined 0.000, max_s 4.431. Full grid at `decf7da` (step 52):
 1872 observations, zero errors and mismatches, max_s 13.314.
 Dedicated 20k × 50 performance: pandas 17.392 s, polars 16.700 s.
-**Next turn:** resume step 53 — verify hosted validation for 0.1.1.
+**Next turn:** step 55 — add LK101 conditional-leak red recipes and controls.
 
 ## Resume here
 
-Step 53 prepared version 0.1.1, updated the changelog and regenerated the
-public benchmark documentation from step 52's clean source revision
-`decf7da22aba1b6ce48fc1550972513b440c0a2a`. The lockfile and package
-metadata agree. Both distributions passed strict Twine metadata checks;
-fresh pandas-only and polars-only installations passed the installed
-audit and CLI smoke checks. The local gate, dedicated runtime check and
-strict docs build passed. Artifacts are in `local-results/release-step53/`.
+Step 54 independently verified the incoming review against Chrona 0.1.1 at
+`511c0c56f6a4ffb6b8fe2b3dc763210e7ab25f91`. LK101 returned CLEAR for
+late-active and isolated feature dependencies. Direct single-future-row
+interventions proved the dependencies, and six targeted assertions failed on
+both backends. LK201 returned CLEAR for a pooled panel with a February test
+origin and April training data; both backend assertions failed. Per-entity
+order is valid for independently trained models, but the API currently assumes
+that independence without a declaration. LK202 also returned CLEAR on the
+same split. Do not publish the prepared 0.1.1 candidate until these scope and
+coverage issues are addressed and the release gates are rerun.
 
-Public PyPI metadata confirms version 0.1.0 is published. GitHub shows the
-0.1.0 tag-triggered release workflow succeeded (run 52481182184).
-The hosted branch was still at `d6d5a3f` and main at `a716974`.
-The local push dry-run failed with "could not read Username" because no
-GitHub authentication was available. The plugin directory offers GitHub
-repository operations but no direct local Git push or workflow dispatch.
-After authentication, push the existing stage branch, run CI (pull request
-or manual dispatch), Nightly and a manual release build on the patch
-revision, and verify the resulting run IDs and conclusions. Actual
-publishing remains a separate maintainer decision.
+Next (55): add paired conditional future-read and honest-control recipes and
+run the targeted benchmark red. The subsequent green step must preserve
+deterministic evidence, use a budget-aware cutoff strategy, include the final
+usable boundary, keep the performance cap and explicitly communicate the
+limits of finite perturbations. A finite sampling plan cannot establish
+unconditional causal independence for arbitrary transform code. Record the
+coverage contract in the ADR log before changing verdict semantics.
+
+Step 53's local prep is complete. The remote stage branch now points to
+`511c0c5`; no hosted workflow run or open integration PR was found for that
+revision. Hosted validation and publication are deferred pending the review
+corrections. PyPI still reports version 0.1.0. Reproductions and reports are in
+`local-results/review-step53/`. Step 51's native LK103 regression remains
+green, and the full benchmark documentation was refreshed in step 53.
 
 ## Stage map
 
@@ -151,7 +158,15 @@ Each number is one micro-step and stops for review.
 | 50 | Preserve native time precision in LK201 split ordering and LK202 gap inference | done (gate and real replay green) | this commit | [50](docs/learn/50-native-split-precision.md) |
 | 51 | Preserve exact native publication-lag windows in LK103 after shared cutoff change | done (gate and real replay green) | this commit | [51](docs/learn/51-native-publication-windows.md) |
 | 52 | Validate the release candidate against the full benchmark grid, clean backend-only wheels and real reports | done (local) | this commit | [52](docs/learn/52-release-candidate-validation.md) |
-| 53 | Prepare patch release and verify hosted validation | local prep done; hosted blocked (authentication) | this commit | [53](docs/learn/53-patch-release-preparation.md) |
+| 53 | Prepare patch release and verify hosted validation | local prep done; hosted deferred pending review fixes | 511c0c5 | [53](docs/learn/53-patch-release-preparation.md) |
+| 54 | Verify external review and reproduce conditional and pooled-panel failures | done (expected red) | this commit | [54](docs/learn/54-external-review-verification.md) |
+| 55 | LK101 conditional late/rare dependency red recipes and honest controls | pending | — | — |
+| 56 | LK101 cutoff coverage, truthful reporting, performance and green recipes | pending | — | — |
+| 57 | LK201/LK202 pooled panel red recipes, independent-model controls and split-scope contract | pending | — | — |
+| 58 | LK201/LK202 implement and document declared split scope | pending | — | — |
+| 59 | Add promised hypothesis properties for look-ahead, depth, ordering, and parity | pending | — | — |
+| 60 | Evaluate safe row-subset alignment for common causal drop-null transforms | pending | — | — |
+| 61 | Revalidate revised candidate against full grid, backend-only wheels and hosted workflows | pending | — | — |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -172,7 +187,7 @@ learning note 36 and this tracker.
 - Hosted Nightly run [52280285009](https://github.com/shishir881/chrona/actions/runs/52280285009), attempt 2, passed full benchmarks and performance on Ubuntu, Windows and macOS for Stage 1 revision `265c46d`.
 - Hosted CI [52360721119](https://github.com/shishir881/chrona/actions/runs/52360721119) and Nightly [52373954236](https://github.com/shishir881/chrona/actions/runs/52373954236) passed on `a716974`.
 - PyPI metadata confirms 0.1.0 is published; the hosted manual build (52461669896) and tag workflow (52481182184) succeeded. Current trusted-publisher and environment configuration remain unverified.
-- The 0.1.1 patch preparation is local; hosted validation is blocked by missing GitHub authentication.
+- The 0.1.1 patch branch is pushed at `511c0c5`; hosted validation and publication are deferred until the step 54 review blockers are resolved.
 - ADR-004 strict exit handling is implemented and tested in step 33.
 - Ensure new Stage 2 recipes support full mode's regime builder and raise the
   observation minimum as the real case registry grows.
@@ -1224,6 +1239,47 @@ learning note 36 and this tracker.
   completion. Git push dry-run failed with "could not read Username".
   No tag or distribution was uploaded. Resume after authentication.
 
+### 54 — External review verification (2026-12-31)
+
+- Reproduced LK101 conditional leads on 100 integer-timestamp rows. Cutoffs
+  were exactly 29, 49 and 79. The lead activated at row 70 was caught; leads
+  activated at rows 80, 90 and 98 all returned CLEAR. A rare-event feature
+  used the next row only where x > 500 (one event at row 41); both backends
+  returned CLEAR. Changing just x at row 81, 99 or 42 changed the corresponding
+  prior output from 81 to 12426, 99 to 12444, and 42 to 12387, respectively.
+  These are direct witnesses independent of Chrona's sampling. The reports
+  already disclose three cutoffs and effective trial counts, but README's
+  unconditional LK101 claim overstates finite perturbation coverage.
+- Reproduced the pooled-panel case: A train Feb 9/test Feb 25; B train Apr 9/test
+  Apr 25. LK201 and LK202 both returned CLEAR on pandas and polars with
+  `entity="entity"`. With global LK201 scoping, both returned LEAK; the test
+  origin on Feb 25 precedes the pooled train row on Apr 9. Independent models
+  could legitimately use per-entity splits, so the remedy requires a declared
+  contract. The original plan specifies "in its scope"; the current documented
+  assumption is narrower than the pooled use case.
+- Independent assertions in `local-results/review-step53/test_review_repros.py`:
+  eight expected failures in 4.67 s (six LK101, two LK201). Reports and
+  reproducible input definitions are stored with the red log. No product code
+  was changed in this verification step.
+- Confirmed honest lag plus drop-null yields UNDETERMINED
+  (`rows_not_alignable`, 99 output rows vs 100 inputs). No tests import
+  Hypothesis, although the implementation plan calls for generated properties.
+  Existing parameterized examples provide limited coverage. The full grid
+  repeats 13 leak and 13 control recipes across settings, so it does not
+  establish broad recall outside those families.
+- LK103 nanosecond-phase and boundary tests: 10 passed in 3.74 s. Timing-plan
+  regression: 2 passed in 2.68 s. The original step 37 mismatched payloads
+  remain unavailable; the related timing-sensitive schedule was reproduced
+  and corrected, and both subsequent full grids passed. No new determinism
+  failure was identified here.
+- Published benchmark documentation now identifies the clean detector
+  revision `decf7da`, with 1872 observations and 100% in-family results.
+  GitHub API confirms zero hosted runs and zero open integration PRs for
+  `511c0c5`; the remote branch matches that revision. PyPI independently
+  confirms Chrona 0.1.0 is already published.
+- Release preparation is on hold. Steps 55–61 record the newly verified
+  work before implementation. No thresholds were changed.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -1302,3 +1358,4 @@ learning note 36 and this tracker.
 | **Timestamp phase** | Fractional position of an observation within a time unit, preserved when applying an elapsed publication delay to its native key. |
 | **Release candidate** | A specific audited revision and built wheel whose validation evidence is recorded before publication. |
 | **Patch release** | A version increment that packages the verified corrections to the existing v0.1 behavior. |
+| **Conditional look-ahead** | A future dependency active only on some input rows or conditions; a finite cutoff schedule may miss its affected rows. |

@@ -104,3 +104,4 @@ The repository root's `PROGRESS.md` records completed commits and the next step.
 - [51 — Exact publication windows](51-native-publication-windows.md)
 - [52 — Release candidate validation](52-release-candidate-validation.md)
 - [53 — Patch release preparation](53-patch-release-preparation.md)
+- [54 — External review verification](54-external-review-verification.md)
