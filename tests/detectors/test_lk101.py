@@ -159,7 +159,7 @@ def test_lead_shift_leaks_with_evidence(backend: str) -> None:
     assert details["first_ts"] == "2024-01-01T02:00:00"
     assert details["cutoff"] == "2024-01-01T02:00:00"
     assert details["mode"] in {"noise", "flip", "missing"}
-    assert details["trials_planned"] == 9
+    assert details["trials_planned"] == 17
     assert details["n_trials"] >= 1
     assert details["depth_k"] == 1
     assert details["depth_sampled"] is False
@@ -182,8 +182,85 @@ def test_lag_shift_control_is_clear(backend: str) -> None:
     assert finding.message is not None
     assert "cutoff(s)" in finding.message
     assert "perturbation trial(s)" in finding.message
+    assert "CLEAR applies to the tested perturbations only" in finding.message
+    assert report.scope["lookahead_coverage"] == {
+        "eligible_boundaries": 7,
+        "planned_boundaries": 7,
+        "checked_boundaries": 7,
+        "sampled": False,
+        "planned_trials": 17,
+        "runnable_trials": 17,
+        "completed_trials": 17,
+    }
     assert "lookahead_depth" not in report.scope
     assert report.scope["depth_measured"] is False
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_isolated_large_move_is_audited_without_entity(backend: str) -> None:
+    values = {
+        "t": list(range(100)),
+        "x": [float(i + (20 if i >= 41 else 0)) for i in range(100)],
+        "y": [0.0] * 100,
+    }
+    data = pd.DataFrame(values) if backend == "pandas" else pl.DataFrame(values)
+
+    def transform(frame: Any, shift: int) -> Any:
+        x = nw.col("x")
+        active = (x - x.shift(1)).abs() > 10
+        return (
+            nw.from_native(frame)
+            .select("t", nw.when(active).then(x.shift(shift)).otherwise(x).alias("feature"))
+            .to_native()
+        )
+
+    leak = chrona.audit(
+        data,
+        target="y",
+        time="t",
+        transform_fn=lambda frame: transform(frame, -1),
+        detectors=["LK101"],
+    )
+    assert leak.overall is Verdict.LEAK, leak.to_text()
+    evidence = leak.findings[0].evidence
+    assert evidence is not None
+    assert evidence.details["first_ts"] == evidence.details["cutoff"] == 41
+    assert evidence.details["depth_k"] == 1
+    control = chrona.audit(
+        data,
+        target="y",
+        time="t",
+        transform_fn=lambda frame: transform(frame, 1),
+        detectors=["LK101"],
+    )
+    assert control.overall is Verdict.CLEAR, control.to_text()
+    coverage = control.scope["lookahead_coverage"]
+    assert isinstance(coverage, dict)
+    assert coverage["sampled"] is True
+    assert coverage["eligible_boundaries"] == 99
+    assert coverage["checked_boundaries"] == coverage["planned_boundaries"] == 9
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.parametrize("target_value", [0.0, 1.0])
+def test_supplemental_noise_detects_zero_future_source(backend: str, target_value: float) -> None:
+    values = {"t": list(range(8)), "x": [1.0] * 7 + [0.0], "y": [target_value] * 8}
+    data = pd.DataFrame(values) if backend == "pandas" else pl.DataFrame(values)
+
+    def transform(frame: Any) -> Any:
+        x = nw.col("x")
+        return (
+            nw.from_native(frame)
+            .select("t", nw.when(nw.col("t") == 6).then(x.shift(-1)).otherwise(x).alias("feature"))
+            .to_native()
+        )
+
+    report = chrona.audit(data, target="y", time="t", transform_fn=transform, detectors=["LK101"])
+    assert report.overall is Verdict.LEAK, report.to_text()
+    evidence = report.findings[0].evidence
+    assert evidence is not None
+    assert evidence.details["first_ts"] == evidence.details["cutoff"] == 6
+    assert evidence.details["mode"] == "noise"
 
 
 def test_centered_rolling_window_leaks() -> None:
@@ -229,7 +306,7 @@ def test_per_entity_cutoffs_report_the_affected_entity() -> None:
     assert details["scope"] == "entity"
     assert details["entity"] == "A"
     assert details["first_ts"] == "2024-01-01T02:00:00"
-    assert details["trials_planned"] == 18
+    assert details["trials_planned"] == 26
     assert details["depth_k"] == 1
 
 

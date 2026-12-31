@@ -383,3 +383,48 @@ def test_native_global_trials_match_scalar_path(
         else:
             assert a.equals(b)
         assert a["y"].to_numpy().tobytes() == b["y"].to_numpy().tobytes()
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+@pytest.mark.parametrize("mode", DEFAULT_MODES)
+def test_finite_float_alteration_matches_scalar_path(
+    backend: str, mode: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import polars as pl
+
+    values = np.random.default_rng(2).normal(size=1024).tolist()
+    values[1] = -0.0
+    values[5] = 0.0
+    data = {"t": list(range(len(values))), "x": values}
+    frame = Frame(pd.DataFrame(data) if backend == "pandas" else pl.DataFrame(data))
+    positions = list(range(3, len(values), 5))
+    batched = frame.alter_rows(positions, ["x"], mode, 42)
+    monkeypatch.setattr(Frame, "_finite_float_alteration", lambda *_args: None)
+    scalar = frame.alter_rows(positions, ["x"], mode, 42)
+    left, right = batched.to_native(), scalar.to_native()
+    if backend == "pandas":
+        pd.testing.assert_frame_equal(left, right, check_exact=True)
+    else:
+        assert left.equals(right)
+    assert left["x"].to_numpy().tobytes() == right["x"].to_numpy().tobytes()
+    assert frame.column("x") == values
+
+
+def test_missing_entity_scope_retains_guarded_fallback() -> None:
+    frame = Frame(
+        pd.DataFrame(
+            {"t": [0, 1, 0, 1], "entity": [None, None, "A", "A"], "x": [1.0, 2.0, 3.0, 4.0]}
+        )
+    )
+    trials = alter_at_cutoffs(
+        frame,
+        (CutoffSpec(entity=None, time=0, quantile=0.0),),
+        time="t",
+        entity="entity",
+        columns=["x"],
+        modes=("flip",),
+        preserve_schema=True,
+    )
+    assert trials[0].future_rows == 1
+    assert trials[0].changed_columns == ()
+    assert trials[0].frame.column("x") == frame.column("x")

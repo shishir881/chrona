@@ -1,4 +1,4 @@
-# Prove your time-series evaluation is honest
+# Audit your time-series evaluation for leakage
 
 Chrona audits feature transformations, fitted transformers and train/test
 splits for leakage in supervised time-series machine learning. A proven leak

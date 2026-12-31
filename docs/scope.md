@@ -41,5 +41,8 @@ arrays for adapter groundwork; the v0.1 release claim covers pandas and polars.
 `CLEAR` means the named check ran fully over the declared inputs and found
 nothing. It does **not** mean the data is leak-free in ways the check does not
 cover. Every finding carries the check's code, and `scope` records what ran.
-When a check samples or truncates its work (for example LK205 pairs or LK101
-depth), the finding says so.
+When a check samples or truncates its work (for example LK101 cutoffs,
+LK205 pairs or LK101 depth), the finding says so. For LK101, CLEAR covers
+the finite tested perturbations. The report includes eligible and checked
+boundary counts in `scope.lookahead_coverage`, even when all boundaries
+were visited.

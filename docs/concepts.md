@@ -45,7 +45,9 @@ embargo; its train and test positions must be nonempty and disjoint.
 The overall verdict is the worst finding in the order LEAK,
 UNDETERMINED, OUT_OF_SCOPE, CLEAR. Inspect individual findings and
 `scope.detectors_run` and `scope.detectors_skipped` to see what was checked.
-For a sampled LK205 result, the reported coverage defines the CLEAR claim.
+For LK101 and sampled LK205 results, the reported perturbation coverage
+defines the CLEAR claim. LK101 records eligible, planned and checked
+boundaries and completed trials in `scope.lookahead_coverage`.
 LK202 also qualifies its result when look-ahead depth is incomplete.
 
 ## Isolation and reproducibility

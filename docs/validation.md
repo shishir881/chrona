@@ -81,7 +81,8 @@ make bench-report
 uv run python -m benchmarks.performance
 ```
 
-The full grid requires at least 1,872 observations. The performance check
+The current full grid requires at least 2,304 observations, including the
+conditional LK101 recipe pairs added after the recorded report. The performance check
 audits 20,000 rows by 50 columns on each backend with a 30-second cap.
 The [implementation plan](plan.md) records the release thresholds and
 [detector pages](detectors/README.md) describe the benchmarked claims.

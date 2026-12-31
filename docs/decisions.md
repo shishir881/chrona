@@ -868,3 +868,44 @@ detectable. An unresolved fractional duration or cadence cannot produce
 false CLEAR. Trials that cannot preserve already-published native values are
 discarded; if every trial is ineffective, the result is UNDETERMINED. The
 ordinary publication evidence format remains compatible with prior reports.
+
+---
+
+## ADR-037 — Bounded LK101 cutoff coverage
+
+**Context.** Three fixed quantiles miss conditional future dependencies
+between sampled boundaries and beyond the last sampled origin. The finite
+perturbation method can prove a dependency when a witness changes, but cannot
+certify arbitrary feature code from unchanged samples alone.
+
+**Decision.** Retain the original per-entity quantile trials and their
+three modes. Add bounded supplemental cutoffs at the last usable distinct
+timestamp, a numerically unusual origin (ranked by robust deviation of both
+values and incoming changes within each entity and column), and seeded
+positions in the largest remaining gaps.
+Use up to six additional boundaries per entity for workloads of at most
+50,000 input cells, at most two entities and a declared budget of at least
+30 seconds; otherwise use up to three. Exhaust the remaining boundaries
+when they fit this cap. Supplemental windows use flip and noise, with
+missing as a fallback when neither is effective. This tests zero-valued
+sources even when a flip changes an unrelated column. Numeric
+departure only selects a window; a repeated, schema-preserving perturbation
+comparison is still required to prove LEAK. Plan selection is deterministic
+from input and seed, independent of measured worker speed.
+
+**Consequences.** CLEAR describes a completed finite trial plan. Report the
+number of usable, planned and compared boundaries, whether boundary coverage
+is sampled, and completed trials in scope. A deadline or ineffective planned
+window remains UNDETERMINED without a confirmed witness. This coverage
+statement applies even when every boundary is visited because the available
+alteration modes remain finite. Preserve the existing runtime and verdict
+thresholds and the LK103/LK205 cutoff contracts.
+
+For the runtime cap, guarded frame trials with an exact entity scope reuse
+their already computed row positions. Missing-entity fallback retains its
+original guard. Finite native Float64 columns use batched scalar-equivalent
+noise and flip operations, preserving the same random stream and scale;
+missing alteration still rebuilds from `None` at selected positions to
+retain backend null semantics. Other scalar types and nonfinite values use
+the existing path. The schema and outside-window guard still checks every
+trial.

@@ -405,4 +405,7 @@ def run_audit(
         scope["depth_measured"] = True
     if evidence.get("lookahead_depth_incomplete", False):
         scope["depth_is_lower_bound"] = True
+    coverage = evidence.get("lookahead_coverage")
+    if coverage is not None:
+        scope["lookahead_coverage"] = coverage
     return AuditReport.build(results, cast(dict[str, JsonValue], scope))

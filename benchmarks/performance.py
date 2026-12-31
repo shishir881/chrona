@@ -48,7 +48,13 @@ def check(backend: str) -> None:
     if elapsed > 25:
         print(f"::warning::LK101 {backend} runtime {elapsed:.3f}s exceeds 25s review flag")
     assert report.overall is Verdict.CLEAR, report.to_text()
-    assert "9 perturbation trial(s)" in (report.findings[0].message or "")
+    coverage = report.scope["lookahead_coverage"]
+    assert isinstance(coverage, dict)
+    assert coverage["eligible_boundaries"] == rows - 1
+    assert coverage["planned_boundaries"] == coverage["checked_boundaries"] == 6
+    assert coverage["planned_trials"] == coverage["completed_trials"] == 15
+    assert coverage["runnable_trials"] == 15
+    assert coverage["sampled"] is True
     assert elapsed < 30
 
 

@@ -457,6 +457,11 @@ class Frame:
         for column in columns:
             if column not in schema:
                 continue
+            offset = zlib.crc32(column.encode("utf-8"))
+            native = self._finite_float_alteration(column, ordered, mode, seed + offset)
+            if native is not None:
+                altered[column] = native
+                continue
             values = self.column(column)
             kind = schema[column]
             observed = (
@@ -470,7 +475,6 @@ class Frame:
                 numeric = [float(value) for value in values if not is_missing(value)]
                 if numeric:
                     scale = float(np.std(numeric)) or 1.0
-            offset = zlib.crc32(column.encode("utf-8"))
             rng = np.random.default_rng(seed + offset)
             new_values = list(values)
             for row_index in ordered:
@@ -479,6 +483,31 @@ class Frame:
                 )
             altered[column] = new_values
         return self._rebuild(altered)
+
+    def _finite_float_alteration(
+        self, column: str, positions: list[int], mode: AlterMode, seed: int
+    ) -> list[Any] | None:
+        """Batch the existing scalar operations for finite native Float64 columns."""
+
+        if self._df.schema.get(column) != nw.Float64:
+            return None
+        values = np.asarray(self._native[column].to_numpy())
+        if values.dtype != np.dtype("float64") or not np.isfinite(values).all():
+            return None
+        if mode == "missing":
+            result: list[Any] = values.tolist()
+            for position in positions:
+                result[position] = None
+            return result
+        changed = values.copy()
+        if mode == "flip":
+            changed[positions] = -values[positions]
+        else:
+            scale = float(np.std(changed)) or 1.0
+            rng = np.random.default_rng(seed)
+            with np.errstate(over="ignore", invalid="ignore"):
+                changed[positions] = values[positions] + rng.normal(size=len(positions)) * scale
+        return list(changed.tolist())
 
     def guard_alteration(
         self, altered: Frame, positions: Sequence[int], columns: Sequence[str]

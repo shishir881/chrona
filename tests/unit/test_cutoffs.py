@@ -11,6 +11,7 @@ from tests.conftest import START, pandas_frame, polars_frame
 
 from chrona.backends.frames import Frame
 from chrona.perturb import DEFAULT_QUANTILES, CutoffSpec, select_cutoffs
+from chrona.perturb.cutoffs import plan_lookahead_cutoffs
 
 
 def _frame(backend: str, rows: list[tuple[object, str, float]]) -> Frame:
@@ -176,3 +177,45 @@ def test_missing_columns_raise() -> None:
         select_cutoffs(frame, entity="entity", time="nope")
     with pytest.raises(Exception, match="entity column not found"):
         select_cutoffs(frame, entity="nope", time="t")
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+def test_lookahead_plan_covers_tail_and_rare_origins_per_entity(backend: str) -> None:
+    rows = [
+        (i * cadence, entity, 1000.0 if i == 41 else float(i))
+        for entity, cadence in (("A", 1), ("B", 2))
+        for i in reversed(range(100))
+    ]
+    frame = _frame(backend, rows)
+    kwargs = dict(entity="entity", time="t", columns=("y",), seed=7, time_budget_s=60)
+    plan = plan_lookahead_cutoffs(frame, **kwargs)
+    assert plan == plan_lookahead_cutoffs(frame, **kwargs)
+    assert plan.base == select_cutoffs(frame, entity="entity", time="t")
+    assert plan.eligible_boundaries == 198
+    assert len(plan.supplemental) == 12
+    selected = {(spec.entity, spec.time) for spec in plan.supplemental}
+    assert {("A", 98), ("B", 196), ("A", 41), ("B", 82)} <= selected
+    assert len(selected) == len(plan.supplemental)
+    assert not selected.intersection((spec.entity, spec.time) for spec in plan.base)
+    assert plan != plan_lookahead_cutoffs(frame, **{**kwargs, "seed": 8})
+    short = plan_lookahead_cutoffs(frame, **{**kwargs, "time_budget_s": 10})
+    assert len(short.supplemental) == 6
+    assert {("A", 98), ("B", 196), ("A", 41), ("B", 82)} <= {
+        (spec.entity, spec.time) for spec in short.supplemental
+    }
+
+
+@pytest.mark.parametrize("backend", ["pandas", "polars"])
+def test_lookahead_plan_preserves_exact_final_usable_nanosecond(backend: str) -> None:
+    ticks = [pd.Timestamp(START).value + index for index in range(24)]
+    if backend == "pandas":
+        native = pd.DataFrame({"t": pd.to_datetime(ticks, unit="ns"), "x": range(24)})
+    else:
+        native = pl.DataFrame({"t": pl.Series(ticks).cast(pl.Datetime("ns")), "x": range(24)})
+    frame = Frame(native)
+    plan = plan_lookahead_cutoffs(
+        frame, entity=None, time="t", columns=("x",), seed=0, time_budget_s=60
+    )
+    assert plan.eligible_boundaries == 23
+    assert plan.supplemental[0].time == frame.time_values("t")[22]
+    assert str(plan.supplemental[0].time) == "2024-01-01T00:00:00.000000022"

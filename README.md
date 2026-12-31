@@ -8,7 +8,7 @@ comes with reproducible evidence. Chrona never guesses and never returns
 `CLEAR` by default.
 
 > Status: **0.1.1 patch release preparation**. Version 0.1.0 is available on
-> PyPI. The patch candidate has passed local validation.
+> PyPI. Additional detector corrections and release validation are in progress.
 
 ## Why
 
@@ -51,9 +51,9 @@ print(report.overall.value)  # LEAK
 
 ## Scope (v0.1)
 
-| Detector | What it proves |
+| Detector | What it checks |
 |---|---|
-| LK101 | feature code does not read rows after the cutoff |
+| LK101 | reproducible changes in earlier features when future rows are perturbed |
 | LK102 | a stateful pipeline was fitted on train rows only |
 | LK103 | publication lag is respected |
 | LK201 | test timestamps are later than train timestamps |
@@ -64,6 +64,8 @@ print(report.overall.value)  # LEAK
 
 Anything outside the claimed area is refused as `OUT_OF_SCOPE` with a reason.
 See [`docs/scope.md`](docs/scope.md) and [`docs/contracts.md`](docs/contracts.md).
+For LK101, CLEAR means the reported perturbation plan completed without a
+detected dependency. Its coverage counts describe the tested boundaries.
 
 ## Documentation
 

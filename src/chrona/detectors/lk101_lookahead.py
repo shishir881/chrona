@@ -1,9 +1,9 @@
-"""LK101 — prove feature code does not read rows after a cutoff.
+"""LK101 — detect reproducible feature dependencies on future rows.
 
 The proof is a perturbation: run the user's transform on the original frame,
 then run it on copies whose non-key columns are altered strictly after
-per-entity quantile cutoffs. Output rows at or before each cutoff must not
-change. Any difference is deterministic proof of look-ahead; alignment failures
+per-entity sampled cutoffs. Output rows at or before each checked cutoff must
+not change. Any difference is deterministic proof of look-ahead; alignment failures
 and transform failures are ``UNDETERMINED``, never ``CLEAR``.
 
 Depth is measured only after a leak is confirmed. The probe advances the
@@ -50,8 +50,8 @@ from chrona.perturb import (
     measure_depth,
     run_deterministic,
     run_once,
-    select_cutoffs,
 )
+from chrona.perturb.cutoffs import LookaheadCutoffPlan, plan_lookahead_cutoffs
 from chrona.report import Evidence, Finding, Reason, Verdict
 
 _FIX: Final = (
@@ -334,13 +334,14 @@ def _measure_lookahead_depth(
 
 
 def _build_trials(
-    ctx: AuditContext,
-) -> tuple[tuple[CutoffSpec, ...], tuple[AlterationTrial, ...], Finding | None]:
+    ctx: AuditContext, deadline: float
+) -> tuple[LookaheadCutoffPlan, tuple[AlterationTrial, ...], Finding | None]:
     frame = ctx.frame
     columns = _value_columns(ctx)
+    empty = LookaheadCutoffPlan((), (), 0)
     if not columns:
         return (
-            (),
+            empty,
             (),
             undetermined(
                 "LK101",
@@ -350,10 +351,17 @@ def _build_trials(
             ),
         )
     try:
-        cutoffs = select_cutoffs(frame, entity=ctx.entity, time=ctx.time)
-        if not cutoffs:
+        plan = plan_lookahead_cutoffs(
+            frame,
+            entity=ctx.entity,
+            time=ctx.time,
+            columns=columns,
+            seed=ctx.seed,
+            time_budget_s=ctx.time_budget_s,
+        )
+        if not plan.base:
             return (
-                (),
+                empty,
                 (),
                 undetermined(
                     "LK101",
@@ -363,18 +371,42 @@ def _build_trials(
                     columns=(ctx.time,),
                 ),
             )
-        trials = alter_at_cutoffs(
-            frame,
-            cutoffs,
-            time=ctx.time,
-            entity=ctx.entity,
-            columns=columns,
-            seed=ctx.seed,
-            preserve_schema=True,
+        trials = list(
+            alter_at_cutoffs(
+                frame,
+                plan.base,
+                time=ctx.time,
+                entity=ctx.entity,
+                columns=columns,
+                seed=ctx.seed,
+                preserve_schema=True,
+            )
         )
+        modes: tuple[AlterMode, ...] = ("flip", "noise", "missing")
+        for cutoff in plan.supplemental:
+            effective = False
+            for mode in modes:
+                if mode == "missing" and effective:
+                    break
+                if time.monotonic() >= deadline:
+                    return empty, (), _timeout_finding("time budget exhausted building trials")
+                generated = alter_at_cutoffs(
+                    frame,
+                    (cutoff,),
+                    time=ctx.time,
+                    entity=ctx.entity,
+                    columns=columns,
+                    modes=(mode,),
+                    seed=ctx.seed + len(trials),
+                    preserve_schema=True,
+                )
+                if not generated:
+                    raise FrameError("supplemental cutoff produced no alteration trial")
+                trials.extend(generated)
+                effective |= bool(generated[0].changed_columns)
     except (TypeError, ValueError, FrameError) as exc:
         return (
-            (),
+            empty,
             (),
             undetermined(
                 "LK101",
@@ -384,7 +416,7 @@ def _build_trials(
                 columns=(ctx.time,),
             ),
         )
-    return cutoffs, trials, None
+    return plan, tuple(trials), None
 
 
 def _compare_trial(
@@ -459,12 +491,14 @@ class LookaheadDetector:
             return failure
 
         keys = (ctx.time,) if ctx.entity is None else (ctx.entity, ctx.time)
-        cutoffs, trials, trial_failure = _build_trials(ctx)
+        deadline = time.monotonic() + ctx.time_budget_s
+        if ctx.time_budget_s <= 0:
+            return _timeout_finding("time budget exhausted before the original transform ran")
+        plan, trials, trial_failure = _build_trials(ctx, deadline)
         if trial_failure is not None:
             return trial_failure
         assert ctx.transform_fn is not None  # guarded by _precheck()
 
-        deadline = time.monotonic() + ctx.time_budget_s
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             return _timeout_finding("time budget exhausted before the original transform ran")
@@ -492,6 +526,19 @@ class LookaheadDetector:
         unchecked = {
             (freeze(trial.entity), freeze(trial.cutoff)) for trial in trials if trial.future_rows
         }
+        planned_usable = len(unchecked)
+        coverage: dict[str, JsonValue] = {
+            "eligible_boundaries": plan.eligible_boundaries,
+            "planned_boundaries": planned_usable,
+            "checked_boundaries": 0,
+            "sampled": plan.eligible_boundaries > 0,
+            "planned_trials": len(trials),
+            "runnable_trials": sum(
+                1 for trial in trials if not trial.future_rows or trial.changed_columns
+            ),
+            "completed_trials": 0,
+        }
+        ctx.evidence.set("lookahead_coverage", coverage)
         for trial_number, trial in enumerate(trials, start=1):
             entity_key = freeze(trial.entity)
             if entity_key in checked_entities:
@@ -509,6 +556,10 @@ class LookaheadDetector:
                 break
             assert comparison is not None and left_slice is not None
             unchecked.discard((entity_key, freeze(trial.cutoff)))
+            checked = planned_usable - len(unchecked)
+            coverage["checked_boundaries"] = checked
+            coverage["sampled"] = checked < plan.eligible_boundaries
+            coverage["completed_trials"] = n_trials
             n_compared += left_slice.height()
             if comparison.equal:
                 continue
@@ -634,9 +685,12 @@ class LookaheadDetector:
             verdict=Verdict.CLEAR,
             title="No look-ahead detected in feature code",
             message=(
-                f"checked {len(cutoffs)} cutoff(s) with {n_trials} perturbation "
+                f"checked {len(plan.base) + len(plan.supplemental)} cutoff(s) with "
+                f"{n_trials} perturbation "
                 f"trial(s); compared {n_compared} rows; "
-                "outputs at or before every cutoff were unchanged"
+                f"tested {planned_usable} of {plan.eligible_boundaries} usable boundaries; "
+                "outputs at or before the checked cutoffs were unchanged; "
+                "CLEAR applies to the tested perturbations only"
             ),
             columns=keys,
         )

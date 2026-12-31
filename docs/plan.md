@@ -207,8 +207,9 @@ Detectors: **LK101** (look-ahead in feature code), **LK201** (split order),
    `UNDETERMINED(nondeterministic_code)`.
 2. Per-entity cutoffs at quantiles 0.3, 0.5, 0.8 of that entity's **own** sorted
    time axis; global cutoffs for non-panel data. Never cut by global row
-   position.
-3. For each cutoff × mode (`noise`, `flip`, `missing`): copy the frame, alter
+   position. ADR-037 adds bounded final-origin, unusual-observation and
+   seeded gap cutoffs for LK101, with explicit coverage counts.
+3. For each planned cutoff and alteration mode: copy the frame, alter
    all non-key columns for rows strictly after the cutoff, and run
    `transform_fn` in the isolation runner.
 4. Align output rows by `(entity, time)`; unalignable ⇒
@@ -217,7 +218,8 @@ Detectors: **LK101** (look-ahead in feature code), **LK201** (split order),
    for floats, missing equals missing. Any difference ⇒ `LEAK`, with the first
    affected timestamp, entity, column, cutoff, and mode as evidence.
 6. Measure look-ahead depth `k` by binary search; store the max `k` for LK202.
-7. No difference across all trials ⇒ `CLEAR`.
+7. No difference across the completed plan ⇒ `CLEAR` within the reported
+   finite perturbation coverage.
 
 Design decisions:
 

@@ -105,7 +105,8 @@ def alter_at_cutoffs(
             trial_seed = seed + trial_index
             # Frame and ArrayFrame share alter_after; cast for the narrower
             # concrete self type used by the frame adapter annotation.
-            if native_positions is not None and isinstance(frame, Frame):
+            exact_scope = spec.entity is None if entity is None else not is_missing(spec.entity)
+            if preserve_schema and isinstance(frame, Frame) and exact_scope:
                 altered = frame.alter_rows(positions, column_list, mode, trial_seed)
             else:
                 altered = cast(Frame, frame).alter_after(

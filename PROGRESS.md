@@ -4,53 +4,51 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 55 — conditional LK101 benchmark recipes complete (expected red)
+**Micro-step:** 56 — LK101 conditional coverage complete (green)
 **Branch:** `stage-3/release`
-**Last gate:** step 53 (Python 3.12.3): 1030 tests, 92.17% coverage,
-52 fast observations, zero false alarms, recall/parity/determinism 1.000,
-undetermined 0.000, max_s 4.431. Full grid at `decf7da` (step 52):
-1872 observations, zero errors and mismatches, max_s 13.314.
-Dedicated 20k × 50 performance: pandas 17.392 s, polars 16.700 s.
-**Next turn:** step 56 — correct LK101 cutoff coverage and report its limits.
+**Last gate:** step 56 (Python 3.12.3): 1073 tests, 92.31% coverage,
+64 fast observations, zero false alarms, recall/parity/determinism 1.000,
+undetermined 0.000, max_s 4.493. Dedicated 20k × 50 performance:
+pandas 18.948 s, polars 28.234 s (review flag); isolated repeat 19.205 s
+and 15.693 s. Both runs passed the cap with 15 completed trials.
+The step 52 published full grid at `decf7da` predates these corrections.
+**Next turn:** step 57 — pooled-panel LK201/LK202 red recipes and controls.
 
 ## Resume here
 
-Step 54 independently verified the incoming review against Chrona 0.1.1 at
-`511c0c56f6a4ffb6b8fe2b3dc763210e7ab25f91`. LK101 returned CLEAR for
-late-active and isolated feature dependencies. Direct single-future-row
-interventions proved the dependencies, and six targeted assertions failed on
-both backends. LK201 returned CLEAR for a pooled panel with a February test
-origin and April training data; both backend assertions failed. Per-entity
-order is valid for independently trained models, but the API currently assumes
-that independence without a declaration. LK202 also returned CLEAR on the
-same split. Do not publish the prepared 0.1.1 candidate until these scope and
-coverage issues are addressed and the release gates are rerun.
+Step 56 corrected the three conditional LK101 recipe pairs. ADR-037
+retains the three original quantile boundaries, adds bounded final-usable,
+unusual-value/movement and seeded gap boundaries per entity, and runs
+supplemental flip and noise trials (missing fallback if neither is effective).
+Reports disclose eligible, planned and tested boundaries, runnable and
+completed trials, and sampled coverage. CLEAR is confined to completed
+perturbations. The finite selection cannot certify arbitrary future
+independence; it now catches the review's direct counterexamples and the
+zero-valued source and unusual incoming movement regressions.
 
-Step 55 added three paired LK101 recipes: lead/lag active from zero-based
-origin 80, lead/lag active from origin 98, and lead/lag active only at an
-isolated large observation at origin 41. All use 100 observations per entity.
-Independent recipe tests validate every feature value, key alignment, and
-identical input data across both backends and all regimes. The targeted
-benchmark returned CLEAR on all six leak observations and CLEAR on all six
-honest controls. The expanded fast benchmark ran 64 observations and failed
-recall (0.812 overall; 0.500 for LK101). The full observation minimum is
-now 2304. Artifacts: `local-results/review-step55/`.
+The first expanded runtime check exceeded 30 seconds while building
+trials. Finite Float64 batched alteration and reuse of verified row
+positions restored the cap while preserving exact scalar outputs, seeds,
+dtype guards and the conservative missing-entity fallback. The final gate
+passes all 64 observations and 1073 tests. A representative full-mode
+ten-entity, daily, horizon-24, seed-2 run passed all 12 conditional
+observations (maximum case time 28.825 s). Repeated dedicated performance
+runs both met the 30-second cap; one Polars run triggered the 25-second
+review flag. Artifacts: `local-results/review-step56/`.
 
-Next (56): correct LK101 cutoff coverage. Preserve deterministic evidence,
-use a budget-aware strategy, include the final usable boundary, keep the
-performance cap and explicitly communicate the limits of finite
-perturbations. A finite sampling plan cannot establish unconditional causal
-independence for arbitrary transform code. Record the coverage contract in
-the ADR log before changing verdict semantics. Repeat the conditional
-benchmark, original detector tests, full fast gate and dedicated runtime
-check while keeping all gate thresholds.
+Next (57): establish red pooled-panel LK201/LK202 recipes and controls.
+Step 54 proved that February test origins can precede April training rows
+when the current entity-scoped check returns CLEAR. A globally trained model
+requires a shared chronological split; independent models may legitimately
+use separate ranges. Declare and test the distinction before implementing
+the scope contract in step 58. Do not publish until the pooled-panel
+blocker and remaining review work are addressed and the complete release
+validation is rerun.
 
-Step 53's local prep is complete. The remote stage branch now points to
-`511c0c5`; no hosted workflow run or open integration PR was found for that
-revision. Hosted validation and publication are deferred pending the review
-corrections. PyPI still reports version 0.1.0. Reproductions and reports are in
-`local-results/review-step53/`. Step 51's native LK103 regression remains
-green, and the full benchmark documentation was refreshed in step 53.
+Step 53 prepared the patch and the release branch was pushed. Hosted
+validation is deferred pending the review corrections. PyPI still has
+version 0.1.0. Step 51's native LK103 regression remains green; the full
+benchmark report must be refreshed after the review changes.
 
 ## Stage map
 
@@ -172,7 +170,7 @@ Each number is one micro-step and stops for review.
 | 53 | Prepare patch release and verify hosted validation | local prep done; hosted deferred pending review fixes | 511c0c5 | [53](docs/learn/53-patch-release-preparation.md) |
 | 54 | Verify external review and reproduce conditional and pooled-panel failures | done (expected red) | this commit | [54](docs/learn/54-external-review-verification.md) |
 | 55 | LK101 conditional late/rare dependency red recipes and honest controls | done (red) | this commit | [55](docs/learn/55-lk101-conditional-red-recipes.md) |
-| 56 | LK101 cutoff coverage, truthful reporting, performance and green recipes | pending | — | — |
+| 56 | LK101 cutoff coverage, truthful reporting, performance and green recipes | done (green; performance review flag recorded) | this commit | [56](docs/learn/56-lk101-cutoff-coverage.md) |
 | 57 | LK201/LK202 pooled panel red recipes, independent-model controls and split-scope contract | pending | — | — |
 | 58 | LK201/LK202 implement and document declared split scope | pending | — | — |
 | 59 | Add promised hypothesis properties for look-ahead, depth, ordering, and parity | pending | — | — |
@@ -1315,6 +1313,46 @@ learning note 36 and this tracker.
   detector source is unchanged in this recipe step. Logs and observations:
   `local-results/review-step55/`. Step 56 is the green correction.
 
+### 56 — Bounded LK101 cutoff coverage (2026-12-31)
+
+- ADR-037 adds final usable distinct origin, robust numeric value/incoming
+  movement ranking, and seeded largest-gap selection to the established
+  quantiles. Additional per-entity boundaries are capped at six for small
+  workloads with sufficient budget and three otherwise. Preserve original
+  quantile trial order and seed mapping. Supplemental flip and noise both
+  run; missing is a fallback when neither is effective. A separate
+  eight-row reproduction demonstrated why flip alone could miss a
+  zero-valued future source if another column changed. The noise trial
+  now proves the lead on both backends.
+- Added `scope.lookahead_coverage` with eligible/planned/checked boundary
+  counts, planned/runnable/completed trials and sampled status. CLEAR
+  explicitly describes tested perturbations. Updated README, site home,
+  methodology, contracts of coverage and full-grid observation minimum.
+  LK103 and LK205 keep their independent cutoff schedules.
+- First expanded 20k × 50 runtime attempt: pandas 31.487 s, time-budget
+  UNDETERMINED while building trials. Finite native Float64 batched
+  noise/flip operations preserve scalar values and seeds; missing mode
+  rebuilds None values. Reuse exact-scope guarded row positions, retain
+  ambiguous missing-entity fallback and existing schema/untouched-row
+  validation. Six scalar-equivalence tests passed on both backends.
+- New targeted tests (21 passed in 9.95 s) cover seeded gap planning,
+  unusual movement, final nanosecond boundary, zero-source late lead,
+  exact mode results and coverage. Seven alteration/fallback tests
+  passed. Original proof/depth fixtures retained their witnesses; three
+  planned-trial-count assertions changed to reflect the widened plan.
+- Conditional fast benchmark: all 12 expected verdicts. Representative
+  daily ten-entity regime (horizon 24, seed 2): all 12 expected verdicts,
+  deterministic repeats, max_s 28.825. Final `make gate`: 1073 passed in
+  211.75 s, coverage 92.31%, 64 observations, false alarms 0, recall 1.000,
+  undetermined 0.000, parity/determinism 1.000, max_s 4.493.
+- Final dedicated runtime, all 15 planned trials completed: pandas
+  18.948 s, polars 28.234 s (25-second review flag). Isolated repeat:
+  pandas 19.205 s, polars 15.693 s; both runs met 30 s. Strict docs build
+  passed. Artifacts: `local-results/review-step56/`.
+- No release thresholds changed. The full expanded grid, real-data replay
+  and hosted validation remain for the release revalidation step. The
+  pooled-panel LK201/LK202 issue is still a release blocker.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -1348,7 +1386,7 @@ learning note 36 and this tracker.
 | **Red / green** | Expected failing / passing state of the targeted benchmark. |
 | **Recipe pair** | A leak case and its honest control using the same data and differing only in the leaking step. |
 | **Torture fixture** | An awkward but in-scope input that must not change the verdict or crash the detector. |
-| **Performance cap** | Dedicated uninstrumented 20k × 50 LK101 audit, all nine trials completed in less than 30 s per backend. |
+| **Performance cap** | Dedicated uninstrumented 20k × 50 LK101 audit, all 15 planned trials completed in less than 30 s per backend. |
 | **Integration check** | A public audit proving the actual LK101 measurement changes LK202’s required gap and finding. |
 | **Micro-step** | One small committed change with tests, a note, and a progress row. |
 | **Vacuous CLEAR** | A CLEAR verdict reached without comparing any relevant rows. |
@@ -1395,3 +1433,4 @@ learning note 36 and this tracker.
 | **Patch release** | A version increment that packages the verified corrections to the existing v0.1 behavior. |
 | **Conditional look-ahead** | A future dependency active only on some input rows or conditions; a finite cutoff schedule may miss its affected rows. |
 | **Active origin** | A prediction row where a conditional feature uses a particular dependency, which may occur outside sampled cutoff boundaries. |
+| **Usable cutoff boundary** | A distinct timestamp with at least one later timestamp in its entity; coverage counts compare planned and tested usable boundaries. |
