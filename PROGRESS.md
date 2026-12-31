@@ -4,31 +4,35 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 52 — complete (release candidate validation)
+**Micro-step:** 53 — local patch preparation complete; hosted validation blocked
 **Branch:** `stage-3/release`
-**Last gate:** step 52 (Python 3.12.3): 1030 tests, 92.17% coverage,
+**Last gate:** step 53 (Python 3.12.3): 1030 tests, 92.17% coverage,
 52 fast observations, zero false alarms, recall/parity/determinism 1.000,
-undetermined 0.000, max_s 4.761. Full grid at `decf7da`: 1872 observations,
-zero errors and mismatches, max_s 13.314. Dedicated 20k × 50 performance:
-pandas 17.081 s, polars 16.257 s.
-**Next turn:** step 53 — prepare a patch release and verify hosted validation.
+undetermined 0.000, max_s 4.431. Full grid at `decf7da` (step 52):
+1872 observations, zero errors and mismatches, max_s 13.314.
+Dedicated 20k × 50 performance: pandas 17.392 s, polars 16.700 s.
+**Next turn:** resume step 53 — verify hosted validation for 0.1.1.
 
 ## Resume here
 
-Step 52 validated the clean candidate revision
-`decf7da22aba1b6ce48fc1550972513b440c0a2a` on Linux x86_64, Python 3.12.3,
-pandas 3.1.2 and polars 2.2.0. The full grid passed all thresholds with
-every expected verdict and byte-identical repeated JSON. Both isolated
-backend-only wheels passed CLI smoke and all 26 detector recipes. All 148
-selected saved real-data reports passed schema, canonical round-trip and
-expected-verdict checks, including repeat and backend parity checks where
-applicable. The dedicated runtime cap passed on both backends.
+Step 53 prepared version 0.1.1, updated the changelog and regenerated the
+public benchmark documentation from step 52's clean source revision
+`decf7da22aba1b6ce48fc1550972513b440c0a2a`. The lockfile and package
+metadata agree. Both distributions passed strict Twine metadata checks;
+fresh pandas-only and polars-only installations passed the installed
+audit and CLI smoke checks. The local gate, dedicated runtime check and
+strict docs build passed. Artifacts are in `local-results/release-step53/`.
 
-Artifacts and exact dependency versions are in
-`local-results/release-step52/`. The wheel is still version 0.1.0.
-The next step is patch-release preparation, including version, changelog,
-benchmark publication and hosted validation on the integrated revision.
-Actual publishing remains a separate maintainer decision.
+Public PyPI metadata confirms version 0.1.0 is published. GitHub shows the
+0.1.0 tag-triggered release workflow succeeded (run 52481182184).
+The hosted branch was still at `d6d5a3f` and main at `a716974`.
+The local push dry-run failed with "could not read Username" because no
+GitHub authentication was available. The plugin directory offers GitHub
+repository operations but no direct local Git push or workflow dispatch.
+After authentication, push the existing stage branch, run CI (pull request
+or manual dispatch), Nightly and a manual release build on the patch
+revision, and verify the resulting run IDs and conclusions. Actual
+publishing remains a separate maintainer decision.
 
 ## Stage map
 
@@ -147,7 +151,7 @@ Each number is one micro-step and stops for review.
 | 50 | Preserve native time precision in LK201 split ordering and LK202 gap inference | done (gate and real replay green) | this commit | [50](docs/learn/50-native-split-precision.md) |
 | 51 | Preserve exact native publication-lag windows in LK103 after shared cutoff change | done (gate and real replay green) | this commit | [51](docs/learn/51-native-publication-windows.md) |
 | 52 | Validate the release candidate against the full benchmark grid, clean backend-only wheels and real reports | done (local) | this commit | [52](docs/learn/52-release-candidate-validation.md) |
-| 53 | Prepare patch release and verify hosted validation | pending | — | — |
+| 53 | Prepare patch release and verify hosted validation | local prep done; hosted blocked (authentication) | this commit | [53](docs/learn/53-patch-release-preparation.md) |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -167,7 +171,8 @@ learning note 36 and this tracker.
 
 - Hosted Nightly run [52280285009](https://github.com/shishir881/chrona/actions/runs/52280285009), attempt 2, passed full benchmarks and performance on Ubuntu, Windows and macOS for Stage 1 revision `265c46d`.
 - Hosted CI [52360721119](https://github.com/shishir881/chrona/actions/runs/52360721119) and Nightly [52373954236](https://github.com/shishir881/chrona/actions/runs/52373954236) passed on `a716974`.
-- Maintainer reports 0.1.0 published. Independent verification of trusted publishers, environment configuration and the hosted manual build remains outstanding.
+- PyPI metadata confirms 0.1.0 is published; the hosted manual build (52461669896) and tag workflow (52481182184) succeeded. Current trusted-publisher and environment configuration remain unverified.
+- The 0.1.1 patch preparation is local; hosted validation is blocked by missing GitHub authentication.
 - ADR-004 strict exit handling is implemented and tested in step 33.
 - Ensure new Stage 2 recipes support full mode's regime builder and raise the
   observation minimum as the real case registry grows.
@@ -1194,6 +1199,31 @@ learning note 36 and this tracker.
   these checks. Current-revision hosted validation and release packaging
   remain pending.
 
+### 53 — Patch release preparation (2026-12-31)
+
+- Updated `pyproject.toml`, the fallback package version and `uv.lock`
+  to 0.1.1. Locked sync succeeded; only the Chrona entry changed in the
+  dependency lock. Preserved the full benchmark provenance from step 52
+  in the refreshed `docs/benchmark.md`, with every individual observation.
+- Updated README, changelog, validation and release procedure. Public
+  PyPI metadata confirmed 0.1.0 is the published version and the remote
+  has the v0.1.0 tag at `a716974`; no v0.1.1 tag exists. GitHub Actions
+  reported success for the manual build (52461669896) and tagged release
+  (52481182184). Current patch hosted runs remain unverified.
+- Built the 0.1.1 wheel and source distribution; strict Twine checks passed.
+  The installed package and CLI passed in separate pandas-only and
+  polars-only environments. Verified distribution versions and Python
+  requirement. The build, smoke logs and checksums are retained in
+  `local-results/release-step53/`.
+- `make gate` passed: 1030 tests in 211.87 s, coverage 92.17%, 52 fast
+  observations, zero false alarms, recall/parity/determinism 1.000,
+  undetermined 0.000, max_s 4.431. Dedicated performance: pandas 17.392 s,
+  polars 16.700 s. Strict docs build passed.
+- Remote stage branch still at `d6d5a3f`; main at `a716974`. An
+  authenticated push and hosted workflow run are required for step 53
+  completion. Git push dry-run failed with "could not read Username".
+  No tag or distribution was uploaded. Resume after authentication.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -1271,3 +1301,4 @@ learning note 36 and this tracker.
 | **Nanosecond gap** | Signed integer difference between native time points, encoded with `ns` units in precise LK202 evidence. |
 | **Timestamp phase** | Fractional position of an observation within a time unit, preserved when applying an elapsed publication delay to its native key. |
 | **Release candidate** | A specific audited revision and built wheel whose validation evidence is recorded before publication. |
+| **Patch release** | A version increment that packages the verified corrections to the existing v0.1 behavior. |

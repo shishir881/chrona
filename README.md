@@ -7,8 +7,8 @@ verdicts: `LEAK`, `CLEAR`, `UNDETERMINED`, or `OUT_OF_SCOPE`. A `LEAK` always
 comes with reproducible evidence. Chrona never guesses and never returns
 `CLEAR` by default.
 
-> Status: **0.1.0 release preparation**. All eight detectors and the TOML CLI
-> are implemented and validated locally. Package publication is pending.
+> Status: **0.1.1 patch release preparation**. Version 0.1.0 is available on
+> PyPI. The patch candidate has passed local validation.
 
 ## Why
 

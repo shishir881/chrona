@@ -9,7 +9,9 @@ daily cadences, small and ten-entity panels, both backends and three seeds.
 ## Recorded local results
 
 The [full benchmark report](benchmark.md) audits commit
-`fdea48fdb5190352b83f00ecf6b9f30dc646809e` from a clean worktree.
+`decf7da22aba1b6ce48fc1550972513b440c0a2a` from a clean worktree,
+using Python 3.12.3, pandas 3.1.2 and polars 2.2.0 on Linux x86_64.
+This revision contains the detector changes prepared for 0.1.1.
 All eight detectors and 26 cases were evaluated across the full regime
 and seed grid.
 
@@ -23,9 +25,9 @@ and seed grid.
 | Undetermined rate | 0% |
 | pandas / polars verdict parity | 100% |
 | Same-seed determinism | 100% |
-| Maximum case time (two audits and validation) | 8.776 s |
+| Maximum case time (two audits and validation) | 13.314 s |
 
-The initial full run failed the determinism gate on one LK101 observation.
+The initial 0.1.0 full run failed the determinism gate on one LK101 observation.
 The follow-up eliminated a reproduced timing-dependent depth-probe plan
 and retained both report payloads for future mismatches. The exact
 original mismatch is unavailable. The subsequent full clean-worktree
@@ -38,28 +40,36 @@ trials and returned CLEAR on both backends.
 
 | Backend | Elapsed | Required |
 |---|---:|---:|
-| pandas | 27.947 s | < 30 s |
-| polars | 21.700 s | < 30 s |
+| pandas | 17.081 s | < 30 s |
+| polars | 16.257 s | < 30 s |
 
-Both measurements pass the hard cap. The pandas result triggers the
-existing 25-second review flag. These are local measurements for the Stage 3 benchmark revision.
+Both measurements are below the hard cap and the 25-second review threshold.
+The full benchmark was running concurrently during these local measurements.
 
 ## Hosted results
 
 [GitHub Actions nightly run 52280285009, attempt 2](https://github.com/shishir881/chrona/actions/runs/52280285009)
 completed successfully on Ubuntu, Windows and macOS. The full benchmark
 and dedicated performance steps passed on all three platforms. This run
-audited main at `265c46d`, the Stage 1 hardening revision. Hosted validation
-of the merged Stage 3 release revision remains pending.
+audited main at `265c46d`, the Stage 1 hardening revision. Hosted
+[CI](https://github.com/shishir881/chrona/actions/runs/52360721119) and
+[Nightly](https://github.com/shishir881/chrona/actions/runs/52373954236)
+also passed at `a716974`, the revision tagged 0.1.0. The latest hosted
+validation of the patch candidate is pending.
 
 ## Clean wheel installation
 
-The 0.1.0 wheel was installed into two fresh Python 3.12.3 environments
+The step 52 candidate wheel (built as 0.1.0) was installed into two fresh
+Python 3.12.3 environments
 using its respective pandas and polars extras. The smoke check confirmed
 the package version, installed-package origin, absence of the other backend,
 LK101 leak detection, honest LK101/LK201/LK202 findings, CLI CSV/TOML loading,
 JSON output and strict exit status 2. Both environments passed. The CI and
-release workflows now run the same smoke script.
+release workflows run the same smoke script. All 26 baseline recipes
+also passed independently on both installed backends. The 0.1.1 wheel
+subsequently passed the same installed-package and CLI smoke checks in
+two new Python 3.12.3 environments. Both patch distributions passed
+strict Twine metadata checks.
 
 ## Reproduce locally
 

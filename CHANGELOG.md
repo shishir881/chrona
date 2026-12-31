@@ -1,6 +1,23 @@
 # Changelog
 
-## 0.1.0 (release preparation)
+## 0.1.1 (release preparation)
+
+- Preserve native nanosecond timestamp keys, cutoff windows, feature
+  comparisons, split ordering and embargo-gap calculations in LK101,
+  LK201 and LK202, including exact temporal evidence.
+- Correct LK103 publication-window precision, repeated-output validation
+  and temporal source guards. Reject publication delays that cannot be
+  represented exactly at the supported whole-microsecond resolution.
+- Use elapsed-time waits for isolated worker deadlines and accelerate
+  native numeric and temporal comparisons in LK101.
+- Validate integrated audits on real river-station data, including
+  interpolation, causal filling, publication timing and cross-entity
+  dependencies.
+- Refresh the [full benchmark evidence](docs/benchmark.md) from clean source
+  revision `decf7da`: 1,872 observations, zero false alarms, full recall,
+  backend parity and determinism.
+
+## 0.1.0 (released)
 
 - Eight proof-based detectors covering feature look-ahead, transformer fit
   order, publication lag, temporal splits, embargo gaps, entity overlap,

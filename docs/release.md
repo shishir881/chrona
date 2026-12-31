@@ -1,11 +1,12 @@
 # Release procedure
 
-Chrona 0.1.0 is being prepared for its initial distribution. Publishing
-requires maintainer authorization and configuration on the package indexes.
+Chrona 0.1.0 is published on [PyPI](https://pypi.org/project/chrona/0.1.0/).
+Version 0.1.1 is in preparation. Publishing requires maintainer authorization
+and configuration on the package indexes.
 
 ## Configure trusted publishing
 
-1. Confirm the `chrona` project name is available to the maintainer on
+1. Confirm maintainer access to the existing `chrona` projects on
    TestPyPI and PyPI.
 2. Create GitHub environments named `testpypi` and `pypi`. Restrict
    deployment to version tags and require maintainer approval for production.
@@ -35,5 +36,6 @@ the release sequence:
    artifacts to PyPI.
 
 Confirm the package version, published artifacts and release notes before
-announcing the release. The initial release has no confirmed package-index
-publication or trusted-publisher registration yet.
+announcing the release. The [0.1.0 tag workflow](https://github.com/shishir881/chrona/actions/runs/52481182184)
+completed successfully. Verify the current trusted-publisher configuration
+and the integrated patch revision before creating the next release tag.
