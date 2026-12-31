@@ -4,34 +4,34 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 50 — complete (native split time precision)
+**Micro-step:** 51 — complete (native publication windows)
 **Branch:** `stage-3/release`
-**Last gate:** step 50 (Python 3.12.3): 1005 tests, 92.05% coverage,
+**Last gate:** step 51 (Python 3.12.3): 1030 tests, 92.13% coverage,
 52 fast observations, false alarms 0, recall 1.000, undetermined 0.000,
-parity 1.000, determinism 1.000, max_s 2.725. Dedicated 20k × 50
-performance: pandas 16.395 s, polars 10.400 s. Step 37 full report at
+parity 1.000, determinism 1.000, max_s 4.151. Dedicated 20k × 50
+performance: pandas 19.237 s, polars 19.278 s. Step 37 full report at
 `fdea48f` remains the published benchmark.
-**Next turn:** step 51 — correct LK103 native publication-lag windows
-before release.
+**Next turn:** step 52 — validate the release candidate with the full
+benchmark grid, clean backend-only wheels and real-data reports.
 
 ## Resume here
 
-Step 50 corrected the native split-order false LEAK and short-gap false
-CLEAR on sub-microsecond axes. Fourteen red/green regressions passed, including
-LK101 depth integration. The gate and performance cap passed. Four full
-station-594 integrated reports are byte-identical to step 49; the real
-split-only audit also returns CLEAR on both backends. Results are available
-in the ignored directory `local-results/precision-step50/`.
+Step 51 corrected LK103's native publication-window rejection and precision
+defects in triggering repeats, temporal source guards and lag declarations.
+The final gate and performance cap passed. All 24 original LK103-related
+real station reports are byte-identical to step 47; eight controlled
+nanosecond-phase reports also passed, with exact matching leak evidence
+on both backends. Artifacts: `local-results/precision-step51/real-publication/`.
+The native temporal cutoff blockers from steps 48–51 are corrected. LK103
+retains the whole-microsecond declared lag and target cadence contracts;
+ineffective temporal-source alterations are explicitly inconclusive.
 
-**Release blocker:** LK103's publication-window construction rejects the
-native cutoff type introduced by step 49. An hourly datetime axis offset
-by one nanosecond, with an origin-row transform reading an observation whose
-publication lag is one hour, returns UNDETERMINED on both backends. Run
-`local-results/precision-step50/publication-precision-repro.py` to reproduce.
-Step 51 must add red regressions for the real dependency and honest control,
-preserve exact publication boundaries, apply the declared row-semantics
-and cadence contract, and verify reproducible evidence on both backends.
-Do not publish the current changes until the blocker is resolved and validated.
+Step 52 must validate the current candidate with the full benchmark grid,
+retaining exact revision/environment provenance and any failed payloads;
+build a candidate wheel and check isolated pandas-only and polars-only
+installations; verify the saved real-data reports and the relevant detector
+entry points. Record the actual full gate output and any newly verified
+release blockers. Publishing a new package version is a separate step.
 
 ## Stage map
 
@@ -148,7 +148,8 @@ Each number is one micro-step and stops for review.
 | 48 | Investigate full-series runtime and default-budget experience on realistic workloads | done (gate and real replay passed; precision follow-up) | this commit | [48](docs/learn/48-full-series-performance.md) |
 | 49 | Correct LK101 sub-microsecond time-key fidelity after reproduced false CLEAR | done (gate and real replay green) | this commit | [49](docs/learn/49-native-time-precision.md) |
 | 50 | Preserve native time precision in LK201 split ordering and LK202 gap inference | done (gate and real replay green) | this commit | [50](docs/learn/50-native-split-precision.md) |
-| 51 | Preserve exact native publication-lag windows in LK103 after shared cutoff change | pending (release blocker) | — | — |
+| 51 | Preserve exact native publication-lag windows in LK103 after shared cutoff change | done (gate and real replay green) | this commit | [51](docs/learn/51-native-publication-windows.md) |
+| 52 | Validate the release candidate against the full benchmark grid, clean backend-only wheels and real reports | pending | — | — |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -1126,6 +1127,45 @@ learning note 36 and this tracker.
   pandas 16.395 s, polars 10.400 s. Strict docs build passed in 9.55 s.
   No threshold changed.
 
+### 51 — Exact publication windows (2026-12-31)
+
+- Reproduced native cutoff rejection, one-nanosecond boundary shortfalls,
+  repeat inconsistency and temporal witness rounding. Initial red suite:
+  14 failed, 2 passed in 3.34 s. A separate temporal-source control proved
+  false LEAK on Polars when rebuilding a column changed an already-published
+  value outside the allowed window (1 failed in 2.41 s).
+- LK103 now consumes exact native time points and computes the publication
+  window and prediction origin with integer nanosecond shifts where needed.
+  The whole-microsecond regular target cadence contract remains enforced.
+  Native source guards discard trials that cannot preserve outside-window
+  values; exact fingerprints and temporal evidence preserve reproducibility.
+  A temporal source that cannot be effectively altered without precision
+  loss returns UNDETERMINED instead of inventing a proof.
+- A declared 1,001 ns delay was rounded down to 1,000 ns, accepting an
+  unpublished dependency. The timedelta-subclass and numeric/string
+  regressions exposed six failures. Duration parsing now checks decimal
+  microsecond representability before conversion; loss of declaration
+  precision yields `lag_unresolvable`. Ordinary lag formats are retained.
+  Final targeted detector, recipe, contract and parser suite: 176 passed
+  in 29.22 s.
+- Replayed 24 original LK103-related real station panel and bin-timing
+  reports on both backends. Every verdict matched and every JSON report was
+  byte-identical to step 47. A controlled representation check shifted the
+  actual 96 station-665 observation timestamps by 1 ns, preserving their
+  measured values and cadence. All eight origin/target leak/control reports
+  were correct; the two leak evidence pairs exactly match across backends.
+  All 32 reports passed schema validation. Outputs and replay script are in
+  `local-results/precision-step51/real-publication/` and
+  `local-results/precision-step51/replay-publication.py`.
+- First gate before the duration-parser correction: 1024 passed in 235.20 s,
+  coverage 92.19%, 52 observations, zero false alarms, recall/parity/
+  determinism 1.000, undetermined 0.000, max_s 4.801.
+- Final `make gate`: 1030 passed in 182.78 s, coverage 92.13%, 52
+  observations, false alarms 0, recall 1.000, undetermined 0.000, parity
+  1.000, determinism 1.000, max_s 4.151. Dedicated 20k × 50 performance:
+  pandas 19.237 s, polars 19.278 s. Strict docs build passed in 8.56 s.
+  No gate threshold changed.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -1201,3 +1241,4 @@ learning note 36 and this tracker.
 | **Native comparison fast path** | Restricted direct numeric/temporal array comparison that preserves the existing scalar semantics and falls back for other types or precision. |
 | **Native temporal point** | Exact nanosecond ordering value for a datetime or duration, used consistently in cutoff selection and perturbation witnesses. |
 | **Nanosecond gap** | Signed integer difference between native time points, encoded with `ns` units in precise LK202 evidence. |
+| **Timestamp phase** | Fractional position of an observation within a time unit, preserved when applying an elapsed publication delay to its native key. |

@@ -130,6 +130,8 @@ def test_fingerprint_containers() -> None:
         ("1D", timedelta(days=1)),
         ("2w", timedelta(weeks=2)),
         ("1.5h", timedelta(hours=1.5)),
+        ("0.000001s", timedelta(microseconds=1)),
+        ("0.0000005m", timedelta(microseconds=30)),
     ],
 )
 def test_parse_duration(text: str, expected: timedelta) -> None:
@@ -139,6 +141,7 @@ def test_parse_duration(text: str, expected: timedelta) -> None:
 def test_parse_duration_accepts_timedelta_and_number() -> None:
     assert parse_duration(timedelta(hours=1)) == timedelta(hours=1)
     assert parse_duration(90) == timedelta(seconds=90)
+    assert parse_duration(0.000001) == timedelta(microseconds=1)
 
 
 @pytest.mark.parametrize("bad", ["", "six hours", "-1h", "1y"])

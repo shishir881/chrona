@@ -10,8 +10,8 @@ from typing import Any, ClassVar, Final
 
 from pydantic import JsonValue
 
-from chrona.backends._common import FrameError, canonical_fingerprint, freeze, is_missing
-from chrona.backends.frames import Frame
+from chrona.backends._common import FrameError, TemporalPoint, freeze, is_missing
+from chrona.backends.frames import Frame, fingerprints_equal
 from chrona.context import AuditContext
 from chrona.detectors._split_common import json_key, json_time, undetermined
 from chrona.detectors._transform_common import run_failure, unalignable, validate_output
@@ -27,28 +27,61 @@ from chrona.report import Evidence, Finding, Reason, Verdict
 
 _CODE: Final = "LK103"
 _ZERO: Final = timedelta(0)
+Instant = datetime | TemporalPoint
 
 
 @dataclass(frozen=True, slots=True)
 class PublicationWindow:
     column: str
     row_positions: list[int]
-    timestamp: datetime
-    start: datetime
-    prediction_origin: datetime
+    timestamp: Instant
+    start: Instant
+    prediction_origin: Instant
     declared_lag: timedelta
     required_lag: timedelta
     positions: tuple[int, ...]
 
 
-def _instant(value: Any) -> datetime:
+def _instant(value: Any) -> Instant:
+    if isinstance(value, TemporalPoint) and not value.duration:
+        return value
     if not isinstance(value, datetime) or is_missing(value):
         raise ValueError("every time key must be a nonmissing datetime")
     return value.astimezone(UTC) if value.tzinfo is not None else value
 
 
-def _regular_step(times: list[datetime]) -> timedelta:
-    differences = {later - earlier for earlier, later in pairwise(sorted(times))}
+def _elapsed(later: Instant, earlier: Instant) -> timedelta:
+    if isinstance(later, TemporalPoint) and isinstance(earlier, TemporalPoint):
+        micros, remainder = divmod(later.nanoseconds - earlier.nanoseconds, 1000)
+        if remainder:
+            raise ValueError("target cadence must be representable in whole microseconds")
+        return timedelta(microseconds=micros)
+    if isinstance(later, datetime) and isinstance(earlier, datetime):
+        return later - earlier
+    raise ValueError("incompatible datetime representations")
+
+
+def _subtract_lag(timestamp: Instant, lag: timedelta) -> Instant:
+    if isinstance(timestamp, TemporalPoint):
+        ticks = (lag // timedelta(microseconds=1)) * 1000
+        return TemporalPoint(timestamp.nanoseconds - ticks, aware=timestamp.aware)
+    return timestamp - lag
+
+
+def _is_unpublished(value: Instant, start: Instant, end: Instant) -> bool:
+    if (
+        isinstance(value, TemporalPoint)
+        and isinstance(start, TemporalPoint)
+        and isinstance(end, TemporalPoint)
+    ):
+        return start < value <= end
+    if isinstance(value, datetime) and isinstance(start, datetime) and isinstance(end, datetime):
+        return start < value <= end
+    raise ValueError("incompatible datetime representations")
+
+
+def _regular_step(times: list[Instant]) -> timedelta:
+    differences = {_elapsed(later, earlier) for earlier, later in pairwise(sorted(times))}
     if len(differences) != 1 or next(iter(differences)) <= _ZERO:
         raise ValueError("target rows require a regular positive datetime cadence per entity")
     step = next(iter(differences))
@@ -59,7 +92,7 @@ def _regular_step(times: list[datetime]) -> timedelta:
 
 
 def _windows(ctx: AuditContext, frame: Frame) -> list[PublicationWindow]:
-    times = [_instant(value) for value in frame.column(ctx.time)]
+    times = [_instant(value) for value in frame.time_values(ctx.time)]
     entities = frame.column(ctx.entity) if ctx.entity is not None else [None] * frame.height()
     groups: dict[Any, list[int]] = {}
     for position, entity in enumerate(entities):
@@ -72,7 +105,7 @@ def _windows(ctx: AuditContext, frame: Frame) -> list[PublicationWindow]:
         else _ZERO
         for key, positions in groups.items()
     }
-    windows: dict[tuple[str, datetime, datetime], PublicationWindow] = {}
+    windows: dict[tuple[str, Instant, Instant], PublicationWindow] = {}
     for cutoff in select_cutoffs(frame, entity=ctx.entity, time=ctx.time):
         key = freeze(cutoff.entity)
         positions = groups[key]
@@ -80,19 +113,19 @@ def _windows(ctx: AuditContext, frame: Frame) -> list[PublicationWindow]:
         matching = [i for i in positions if times[i] == timestamp]
         if len(matching) != 1:
             raise FrameError("sampled output key is not unique")
-        origin = timestamp - horizons[key]
+        origin = _subtract_lag(timestamp, horizons[key])
         for column, declared in sorted(ctx.availability_lags.items()):
             required = declared + horizons[key]
             if required == _ZERO:
                 continue
-            start = timestamp - required
+            start = _subtract_lag(timestamp, required)
             window_key = (column, timestamp, start)
             if window_key in windows:
                 # Identical wall-clock windows can share one isolated rerun.
                 windows[window_key].row_positions.append(matching[0])
                 continue
             window_positions = tuple(
-                i for i, value in enumerate(times) if start < value <= timestamp
+                i for i, value in enumerate(times) if _is_unpublished(value, start, timestamp)
             )
             windows[window_key] = PublicationWindow(
                 column,
@@ -153,6 +186,13 @@ class PublicationLagDetector:
         for column, lag in ctx.availability_lags.items():
             if column not in frame.columns() or column in keys or lag < _ZERO:
                 return _lag_failure(f"invalid publication lag column or duration: {column!r}")
+            normalized = timedelta(
+                days=lag.days, seconds=lag.seconds, microseconds=lag.microseconds
+            )
+            if normalized != lag:
+                return _lag_failure(
+                    "declared publication lag must be representable in whole microseconds"
+                )
         try:
             windows = _windows(ctx, frame)
         except FrameError as exc:
@@ -180,16 +220,24 @@ class PublicationLagDetector:
             left = original.take(window.row_positions)
             values = frame.column(window.column)
             dtype = frame.column_dtype(window.column)
+            precise_source = frame.has_submicrosecond_time(window.column)
             compared = False
             for mode in DEFAULT_MODES:
                 seed = ctx.seed + trial_index
                 trial_index += 1
                 altered = frame.alter_rows(window.positions, (window.column,), mode, seed)
-                if altered.column_dtype(window.column) != dtype or not _effective_change(
+                if precise_source:
+                    # Scalar conversions can hide changes outside an exact temporal window.
+                    altered, changed = frame.guard_alteration(
+                        altered, window.positions, (window.column,)
+                    )
+                    if not changed:
+                        continue
+                elif altered.column_dtype(window.column) != dtype or not _effective_change(
                     values, altered.column(window.column), window.positions
                 ):
                     continue
-                context = f"{window.column!r} at {window.timestamp.isoformat()}, mode {mode!r}"
+                context = f"{window.column!r} at {json_time(window.timestamp)}, mode {mode!r}"
                 trial = run_once(
                     ctx.transform_fn, altered.to_native(), timeout_s=deadline - time.monotonic()
                 )
@@ -215,7 +263,7 @@ class PublicationLagDetector:
                 )
                 if not repeat.ok:
                     return run_failure(_CODE, repeat, context)
-                if canonical_fingerprint(trial.value) != canonical_fingerprint(repeat.value):
+                if not fingerprints_equal(trial.value, repeat.value):
                     return undetermined(
                         _CODE,
                         Reason.NONDETERMINISTIC_CODE,
@@ -238,10 +286,10 @@ class PublicationLagDetector:
                     "feature": comparison.first_column,
                     "row_position": affected,
                     "before_value": json_key(
-                        left.column(comparison.first_column)[comparison.first_index]
+                        left.time_values(comparison.first_column)[comparison.first_index]
                     ),
                     "after_value": json_key(
-                        right_slice.column(comparison.first_column)[comparison.first_index]
+                        right_slice.time_values(comparison.first_column)[comparison.first_index]
                     ),
                     "mode": mode,
                     "trial_seed": seed,

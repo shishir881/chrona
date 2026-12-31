@@ -55,7 +55,7 @@ top-level keys with `[audit]`.
 | `split` | table | none | `[split]` with integer arrays `train` and `test` of row positions |
 | `transform_fn` | string | none | `module:attribute` resolving to a callable that receives and returns the native frame |
 | `pipeline` | string | none | `module:attribute` resolving to a fitted sklearn-style transformer, or a zero-argument factory returning one |
-| `availability_lags` | table | none | `[availability_lags]` mapping columns to duration strings such as `"6h"` or numeric seconds |
+| `availability_lags` | table | none | `[availability_lags]` mapping columns to duration strings such as `"6h"` or numeric seconds, exactly representable in whole microseconds |
 | `seed` | integer | `0` | seed for deterministic choices; echoed in `scope.seed` |
 | `time_budget_s` | number | `60.0` | positive wall-clock budget in seconds for isolated trials; `budget` is an accepted alias |
 | `detectors` | array | all | non-empty list of registered detector codes such as `["LK201"]` |

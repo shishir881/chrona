@@ -88,8 +88,9 @@ def audit(
         input columns must be non-key feature columns in data; unnamed
         transformers receive all columns except the time, entity and target.
     availability_lags:
-        Mapping of column name to a publication lag such as ``"6h"`` or a
-        ``timedelta``.
+        Mapping of column name to a publication lag such as ``"6h"``, seconds
+        as a number, or a ``timedelta``. Delays must be representable in whole
+        microseconds.
     seed:
         Seed for every deterministic choice. Same input + seed => identical JSON.
     time_budget_s:

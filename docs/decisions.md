@@ -840,3 +840,31 @@ including equality as a leak. LK202 differentiates a 2,500 ns gap from a
 3,000 ns requirement, and a one-step horizon plus LK101's measured one-step
 depth requires two native steps. Missing timestamps remain undecidable.
 No release gate threshold changes.
+
+---
+
+## ADR-036 — Exact publication windows and declared lag resolution
+
+**Context.** The native cutoff type introduced in step 49 was incompatible
+with LK103's Python-datetime window planner. Hourly timestamps shifted by
+one nanosecond therefore produced `UNDETERMINED` on both backends. Further
+regressions exposed a false proof when rebuilding a Polars temporal source
+altered already-published values, and a false acceptance of repeat outputs
+that differed by one nanosecond. Fractional lag declarations could also be
+rounded down to a shorter delay.
+
+**Decision.** Read exact native time points for sub-microsecond datetime axes.
+Subtract the whole-microsecond publication delay and target horizon as exact
+integer ticks. Preserve the open lower and closed upper publication-window
+boundaries; target cadence must still be regular, positive and representable
+in whole microseconds. Parse declared durations with exact decimal arithmetic
+and reject values that cannot be represented by the existing `timedelta`
+contract. Verify precise temporal source alterations with the native adapter's
+guard and use exact repeat comparisons and temporal feature evidence.
+
+**Consequences.** An hourly axis with a nanosecond phase supports both origin
+and target rows; a one-nanosecond shortfall at a publication boundary is
+detectable. An unresolved fractional duration or cadence cannot produce
+false CLEAR. Trials that cannot preserve already-published native values are
+discarded; if every trial is ineffective, the result is UNDETERMINED. The
+ordinary publication evidence format remains compatible with prior reports.

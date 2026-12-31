@@ -101,3 +101,4 @@ The repository root's `PROGRESS.md` records completed commits and the next step.
 - [48 — Full-series audit performance](48-full-series-performance.md)
 - [49 — Exact native time keys](49-native-time-precision.md)
 - [50 — Exact split ordering and gaps](50-native-split-precision.md)
+- [51 — Exact publication windows](51-native-publication-windows.md)
