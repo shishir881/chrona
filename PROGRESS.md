@@ -4,34 +4,31 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 51 — complete (native publication windows)
+**Micro-step:** 52 — complete (release candidate validation)
 **Branch:** `stage-3/release`
-**Last gate:** step 51 (Python 3.12.3): 1030 tests, 92.13% coverage,
-52 fast observations, false alarms 0, recall 1.000, undetermined 0.000,
-parity 1.000, determinism 1.000, max_s 4.151. Dedicated 20k × 50
-performance: pandas 19.237 s, polars 19.278 s. Step 37 full report at
-`fdea48f` remains the published benchmark.
-**Next turn:** step 52 — validate the release candidate with the full
-benchmark grid, clean backend-only wheels and real-data reports.
+**Last gate:** step 52 (Python 3.12.3): 1030 tests, 92.17% coverage,
+52 fast observations, zero false alarms, recall/parity/determinism 1.000,
+undetermined 0.000, max_s 4.761. Full grid at `decf7da`: 1872 observations,
+zero errors and mismatches, max_s 13.314. Dedicated 20k × 50 performance:
+pandas 17.081 s, polars 16.257 s.
+**Next turn:** step 53 — prepare a patch release and verify hosted validation.
 
 ## Resume here
 
-Step 51 corrected LK103's native publication-window rejection and precision
-defects in triggering repeats, temporal source guards and lag declarations.
-The final gate and performance cap passed. All 24 original LK103-related
-real station reports are byte-identical to step 47; eight controlled
-nanosecond-phase reports also passed, with exact matching leak evidence
-on both backends. Artifacts: `local-results/precision-step51/real-publication/`.
-The native temporal cutoff blockers from steps 48–51 are corrected. LK103
-retains the whole-microsecond declared lag and target cadence contracts;
-ineffective temporal-source alterations are explicitly inconclusive.
+Step 52 validated the clean candidate revision
+`decf7da22aba1b6ce48fc1550972513b440c0a2a` on Linux x86_64, Python 3.12.3,
+pandas 3.1.2 and polars 2.2.0. The full grid passed all thresholds with
+every expected verdict and byte-identical repeated JSON. Both isolated
+backend-only wheels passed CLI smoke and all 26 detector recipes. All 148
+selected saved real-data reports passed schema, canonical round-trip and
+expected-verdict checks, including repeat and backend parity checks where
+applicable. The dedicated runtime cap passed on both backends.
 
-Step 52 must validate the current candidate with the full benchmark grid,
-retaining exact revision/environment provenance and any failed payloads;
-build a candidate wheel and check isolated pandas-only and polars-only
-installations; verify the saved real-data reports and the relevant detector
-entry points. Record the actual full gate output and any newly verified
-release blockers. Publishing a new package version is a separate step.
+Artifacts and exact dependency versions are in
+`local-results/release-step52/`. The wheel is still version 0.1.0.
+The next step is patch-release preparation, including version, changelog,
+benchmark publication and hosted validation on the integrated revision.
+Actual publishing remains a separate maintainer decision.
 
 ## Stage map
 
@@ -149,7 +146,8 @@ Each number is one micro-step and stops for review.
 | 49 | Correct LK101 sub-microsecond time-key fidelity after reproduced false CLEAR | done (gate and real replay green) | this commit | [49](docs/learn/49-native-time-precision.md) |
 | 50 | Preserve native time precision in LK201 split ordering and LK202 gap inference | done (gate and real replay green) | this commit | [50](docs/learn/50-native-split-precision.md) |
 | 51 | Preserve exact native publication-lag windows in LK103 after shared cutoff change | done (gate and real replay green) | this commit | [51](docs/learn/51-native-publication-windows.md) |
-| 52 | Validate the release candidate against the full benchmark grid, clean backend-only wheels and real reports | pending | — | — |
+| 52 | Validate the release candidate against the full benchmark grid, clean backend-only wheels and real reports | done (local) | this commit | [52](docs/learn/52-release-candidate-validation.md) |
+| 53 | Prepare patch release and verify hosted validation | pending | — | — |
 
 Step 33 files: `src/chrona/cli.py`, new `src/chrona/config.py` and
 `src/chrona/backends/io.py`, `src/chrona/report.py`, CLI/config tests,
@@ -1166,6 +1164,36 @@ learning note 36 and this tracker.
   pandas 19.237 s, polars 19.278 s. Strict docs build passed in 8.56 s.
   No gate threshold changed.
 
+### 52 — Release candidate validation (2026-12-31)
+
+- Full grid on clean revision `decf7da22aba1b6ce48fc1550972513b440c0a2a`,
+  Python 3.12.3, Linux x86_64, pandas 3.1.2 and polars 2.2.0:
+  1872 observations, every expected verdict, zero observation errors,
+  false alarms 0, recall 1.000, undetermined 0.000, parity 1.000,
+  determinism 1.000, max_s 13.314. No failed payloads were produced.
+- Built `chrona-0.1.0-py3-none-any.whl` from the candidate. Offline
+  dependency resolution was blocked by unavailable compatible cached
+  packages; online installation succeeded in two fresh environments.
+  Both passed the installed CLI and all 26 baseline recipes independently.
+  Wheel SHA-256:
+  `0c93868c67980e94b5683d112395fdfe7cea96ffd78826dab13d3371ee618945`.
+- Validated 148 saved reports (112 station-panel, four full station-594,
+  32 publication-window reports), including canonical JSON round-trip,
+  expected findings, repeat equality and backend verdict parity.
+  These are verification of existing artifacts; the earlier replay
+  results provide the real-data execution evidence.
+- `make gate` passed: 1030 tests in 198.67 s, coverage 92.17%, 52 fast
+  observations, false alarms 0, recall/parity/determinism 1.000,
+  undetermined 0.000, max_s 4.761. Dedicated runtime: pandas 17.081 s,
+  polars 16.257 s. The full grid ran concurrently during the fast gate
+  and runtime check. All thresholds were preserved.
+- Local artifacts: `local-results/release-step52/full.json`, `full.md`,
+  `full.log`, `benchmark-environment.txt`, `gate.log`, `gate-fast.json`,
+  `performance.log`, `wheel-smoke-online.log`, `real-reports.log` and
+  the wheel with its checksum. No new release blocker was observed in
+  these checks. Current-revision hosted validation and release packaging
+  remain pending.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
@@ -1242,3 +1270,4 @@ learning note 36 and this tracker.
 | **Native temporal point** | Exact nanosecond ordering value for a datetime or duration, used consistently in cutoff selection and perturbation witnesses. |
 | **Nanosecond gap** | Signed integer difference between native time points, encoded with `ns` units in precise LK202 evidence. |
 | **Timestamp phase** | Fractional position of an observation within a time unit, preserved when applying an elapsed publication delay to its native key. |
+| **Release candidate** | A specific audited revision and built wheel whose validation evidence is recorded before publication. |

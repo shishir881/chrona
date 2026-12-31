@@ -102,3 +102,4 @@ The repository root's `PROGRESS.md` records completed commits and the next step.
 - [49 — Exact native time keys](49-native-time-precision.md)
 - [50 — Exact split ordering and gaps](50-native-split-precision.md)
 - [51 — Exact publication windows](51-native-publication-windows.md)
+- [52 — Release candidate validation](52-release-candidate-validation.md)
