@@ -13,6 +13,7 @@ depth-3 integration case arrives in micro-step 16.
 from __future__ import annotations
 
 from benchmarks.base import Case, CaseInputs, Regime, synth_frame
+from benchmarks.recipes._observation_gap import observation_gap_case
 from benchmarks.recipes._panel_scope import panel_scope_case
 from chrona.context import SplitIndices
 from chrona.report import Verdict
@@ -81,4 +82,10 @@ PANEL_CASES = (
     panel_scope_case("LK202", "pooled-control"),
     panel_scope_case("LK202", "independent-control"),
 )
-ALL_CASES = (LEAK, CONTROL, *PANEL_CASES)
+OBSERVATION_CASES = (
+    observation_gap_case("business", control=False),
+    observation_gap_case("business", control=True),
+    observation_gap_case("irregular", control=False),
+    observation_gap_case("irregular", control=True),
+)
+ALL_CASES = (LEAK, CONTROL, *PANEL_CASES, *OBSERVATION_CASES)

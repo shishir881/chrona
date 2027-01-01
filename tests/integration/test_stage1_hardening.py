@@ -127,3 +127,23 @@ def test_lk202_cannot_clear_when_only_a_depth_lower_bound_is_known(backend: str)
     assert evidence is not None
     assert evidence.details["n_compared"] > 0
     assert evidence.details["depth_is_lower_bound"] is True
+
+
+def test_pooled_gap_respects_entity_measured_depth(backend: str) -> None:
+    # LK101 counts future observations inside each entity. B's last training
+    # row is 11 and its third future observation is 17, beyond test start 16.
+    frame = synth_frame(backend, rows=24, entities=("A", "B"))
+    report = chrona.audit(
+        frame,
+        target="y",
+        time="t",
+        entity="entity",
+        horizon=1,
+        split_scope="global",
+        split=(range(12), range(16, 24)),
+        transform_fn=mixed_depths,
+        detectors=["LK101", "LK202"],
+    )
+    assert report.scope["lookahead_depth"] == 3
+    gap = next(finding for finding in report.findings if finding.code == "LK202")
+    assert gap.verdict is Verdict.LEAK, gap

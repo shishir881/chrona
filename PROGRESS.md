@@ -4,22 +4,23 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 58 — declared training scope for panel order and gap checks
+**Micro-step:** 59 — LK202 observation-step regressions (expected red)
 **Branch:** `stage-3/release`
 **Last gate:** Step 58 on Python 3.12.3. All 1122 tests passed with 92.37% coverage. The fast gate passed all 76 observations with zero false alarms and perfect recall, parity and determinism.
-**Next turn:** step 59 — LK202 observation-step boundary recipes.
+**Next turn:** step 60 — implement LK202 observation-step comparisons.
 
 ## Resume here
 
-Step 58 implemented ADR-038. Both LK201 and LK202 accept the training scope in
-the API and CLI. Explicit pooled and independent fits on the same staggered
-panel now produce the expected findings. Omitting the declaration on the
-reviewer's panel yields UNDETERMINED with both interpretations in the message.
+Step 59 reproduced false CLEAR findings on both backends for short
+business-day and irregular observation gaps. All exact-boundary controls
+cleared. The interleaved pooled depth test reproduced UNDETERMINED despite a
+known lower bound crossing the start of testing.
 
-Next (59): add red LK202 business-day and irregular observation-step recipes
-with honest boundary controls. Under a five-observation horizon, train row 99
-to test row 103 is four steps. Row 104 is exactly five. Include interleaved entity cadences when distinguishing pooled time steps from per-entity look-ahead depth. Verify the witness on
-both backends and stop after the red step.
+Next (60): implement the observation-step contract in ADR-039. Compare
+horizon and LK101 depth using their corresponding observed axes. Preserve
+the existing order checks, conservative incomplete-depth semantics and
+native timestamp precision. Verify the step 59 paired recipes and pooled
+regressions, existing split tests, and the complete gate.
 
 Release remains on hold. The independent archive replay is recorded under
 `local-results/archive-verification/`. The full release benchmark, candidate
@@ -148,7 +149,7 @@ Each number is one micro-step and stops for review.
 | 56 | LK101 cutoff coverage, truthful reporting, performance and green recipes | done (green; performance review flag recorded) | this commit | [56](docs/learn/56-lk101-cutoff-coverage.md) |
 | 57 | LK201/LK202 pooled panel red recipes, independent-model controls and expanded review | done (red) | this commit | [57](docs/learn/57-panel-scope-red-and-review.md) |
 | 58 | LK201/LK202 implement and document declared split scope | done (green) | this commit | [58](docs/learn/58-panel-split-scope.md) |
-| 59 | LK202 irregular observation-step and business-day red recipes | pending | — | — |
+| 59 | LK202 irregular observation-step and business-day red recipes | done (expected red) | this commit | [59](docs/learn/59-observation-gap-red.md) |
 | 60 | LK202 observation-step gap contract and implementation | pending | — | — |
 | 61 | LK101 target-availability red recipes and label-passthrough controls | pending | — | — |
 | 62 | LK101 target availability in observation steps and deterministic evidence | pending | — | — |
@@ -1406,10 +1407,20 @@ regression and release verification work. No gate thresholds were lowered.
   observed series end and a single active look-ahead at row 197 of 200.
   Retain those witnesses for LK101 coverage and scope review in steps 63–64.
 
+### 59 — Observation-step gap regressions (2027-01-01)
+
+- Four cases added. Fast and full benchmark minima are now 84 and 3024.
+- Targeted benchmark: all four leaks incorrectly CLEAR, all four controls
+  CLEAR, both backends deterministic. Per-detector recall 0.000.
+- Geometry and harness tests: 35 passed. Pooled measured-depth regression:
+  two expected failures. Lint and strict types passed. Evidence is in
+  `local-results/step59/`. Full gate deferred to the green implementation.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
 |---|---|
+| **Observation-step distance** | Number of distinct observed timestamps strictly after the training boundary and through the test boundary on the applicable series. Equal timestamps are zero steps apart. |
 | **Panel training scope** | Which rows a model can train on across entities. Global uses the entire training partition. Entity uses each test entity’s own training history. |
 | **Verdict** | `LEAK`, `CLEAR`, `UNDETERMINED`, or `OUT_OF_SCOPE`; see `docs/scope.md`. |
 | **Finding** | One detector's result: code, verdict, title, optional reason/evidence. |

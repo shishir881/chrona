@@ -941,3 +941,21 @@ must be available in the API, configuration and report scope. Step 58
 implements this contract; the step 57 recipes deliberately exercise the
 missing public argument. The separate observed-step gap correction will
 address irregular calendars without changing this model-scope decision.
+
+## ADR-039 — Observation-step witnesses for LK202
+
+A forecast horizon stated in observations crosses the weekend from Friday to
+Monday in one business-day observation. For independently trained series,
+count distinct timestamps in the supplied series, including observations
+between partitions. Equality meets the required gap. Two distinct split rows
+at the same timestamp have distance zero. The supplied axis defines this
+distance; these recipes make no claim about events absent from the data.
+
+LK101 measures a look-ahead depth within the affected entity. In a pooled
+panel, another entity's intervening observations cannot advance that entity's
+depth. Step 60 must retain the entity and temporal units of the depth witness
+when comparing it with the global start of testing. Preserve the refusal for
+incomplete depth whenever the known lower bound cannot establish a violation.
+
+Step 59 adds four benchmark recipes. The minimum observation counts rise
+from 76 to 84 for the fast gate and from 2736 to 3024 for the full grid.
