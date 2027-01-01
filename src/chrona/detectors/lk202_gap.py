@@ -27,6 +27,7 @@ from pydantic import JsonValue
 from chrona.backends._common import TemporalPoint, freeze, is_missing
 from chrona.context import AuditContext
 from chrona.detectors._split_common import (
+    evaluate_split_scope,
     json_key,
     json_time,
     precheck,
@@ -140,6 +141,9 @@ class GapDetector:
         )
         if failure is not None:
             return failure
+        return evaluate_split_scope(ctx, self.code, self._evaluate)
+
+    def _evaluate(self, ctx: AuditContext) -> Finding:
         if not isinstance(ctx.horizon, int) or isinstance(ctx.horizon, bool) or ctx.horizon < 1:
             return undetermined(
                 self.code,

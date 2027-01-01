@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any, Final
 
@@ -116,6 +118,47 @@ def precheck(ctx: AuditContext, code: str, *, split_title: str) -> Finding | Non
     return None
 
 
+def evaluate_split_scope(
+    ctx: AuditContext, code: str, evaluate: Callable[[AuditContext], Finding]
+) -> Finding:
+    """Resolve an undeclared shared panel only when both interpretations agree."""
+    if ctx.split_scope == "global" or ctx.entity is None or ctx.goal == "new_entities":
+        return evaluate(ctx)
+    assert ctx.split is not None
+    entities = ctx.frame.column(ctx.entity)
+    positions = (*ctx.split.train, *ctx.split.test)
+    if any(is_missing(entities[i]) for i in positions):
+        return undetermined(
+            code,
+            Reason.MISSING_CONTEXT,
+            "Entity identity is missing",
+            message="an entity identifier is missing from a compared row",
+            columns=(ctx.entity,),
+        )
+    if ctx.split_scope == "entity":
+        return evaluate(ctx)
+    train = {freeze(entities[i]) for i in ctx.split.train}
+    test = {freeze(entities[i]) for i in ctx.split.test}
+    if train.isdisjoint(test):
+        return evaluate(replace(ctx, split_scope="global"))
+    independent = evaluate(replace(ctx, split_scope="entity"))
+    if len(train | test) == 1:
+        return independent
+    pooled = evaluate(replace(ctx, split_scope="global"))
+    if pooled.verdict == independent.verdict and independent.verdict != Verdict.UNDETERMINED:
+        return independent
+    return undetermined(
+        code,
+        Reason.MISSING_CONTEXT,
+        "Panel training scope is required",
+        message=(
+            f"global: {pooled.verdict.value}; entity: {independent.verdict.value}. "
+            "Declare split_scope as global for pooled training or entity for independent models."
+        ),
+        columns=(ctx.time, ctx.entity),
+    )
+
+
 def split_scopes(
     ctx: AuditContext,
     entities: list[Any],
@@ -124,11 +167,7 @@ def split_scopes(
 
     split = ctx.split
     assert split is not None  # guarded by precheck()
-    if ctx.entity is None:
-        return [(None, list(split.train), list(split.test))]
-    train_keys = {freeze(entities[index]) for index in split.train}
-    test_keys = {freeze(entities[index]) for index in split.test}
-    if ctx.goal == "new_entities" or train_keys.isdisjoint(test_keys):
+    if ctx.entity is None or ctx.split_scope == "global" or ctx.goal == "new_entities":
         return [(None, list(split.train), list(split.test))]
 
     grouped: dict[Any, tuple[Any, list[int], list[int]]] = {}

@@ -113,6 +113,7 @@ class AuditContext:
     seed: int
     time_budget_s: float
     evidence: EvidenceStore
+    split_scope: Literal["global", "entity"] | None = None
 
 @runtime_checkable
 class Detector(Protocol):

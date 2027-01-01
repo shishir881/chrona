@@ -75,6 +75,7 @@ def test_lk202_uses_maximum_depth_across_leaking_entities(backend: str) -> None:
         entity="entity",
         horizon=1,
         split=(list(range(12)), list(range(16, 24))),
+        split_scope="entity",
         transform_fn=mixed_depths,
         detectors=["LK101", "LK202"],
     )

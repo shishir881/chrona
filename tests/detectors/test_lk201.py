@@ -183,7 +183,7 @@ def test_test_only_entity_is_undetermined() -> None:
     frame = pandas_frame()
     # Entity A appears in train and test; entity B is test-only.
     split = SplitIndices.from_positions((0, 2), (6, 7, 9))
-    report = _audit(frame, split)
+    report = _audit(frame, split, split_scope="entity")
 
     assert report.overall is Verdict.UNDETERMINED
     assert report.findings[0].reason is Reason.MISSING_CONTEXT
@@ -245,7 +245,7 @@ def test_proven_leak_wins_over_an_undecidable_scope(backend: str) -> None:
     # Entity A has a missing train timestamp; entity B is ordered but its test
     # window starts before its train window ends. A proof beats uncertainty.
     split = SplitIndices.from_positions((0, 2, 4, 6), (1, 3, 5, 7))
-    report = _audit(frame, split)
+    report = _audit(frame, split, split_scope="entity")
 
     assert report.overall is Verdict.LEAK
     finding = report.findings[0]

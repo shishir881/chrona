@@ -52,6 +52,7 @@ top-level keys with `[audit]`.
 | `horizon` | integer | `1` | forecast horizon in time steps, at least 1 |
 | `goal` | string | `future_time` | `future_time` or `new_entities` |
 | `row_semantics` | string | none | `origin` or `target`; required with `availability_lags` |
+| `split_scope` | string | none | `global` for pooled training or `entity` for independent models. Undeclared shared panels require agreement between both checks. |
 | `split` | table | none | `[split]` with integer arrays `train` and `test` of row positions |
 | `transform_fn` | string | none | `module:attribute` resolving to a callable that receives and returns the native frame |
 | `pipeline` | string | none | `module:attribute` resolving to a fitted sklearn-style transformer, or a zero-argument factory returning one |

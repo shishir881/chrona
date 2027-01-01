@@ -1,9 +1,9 @@
 """LK201 — the supplied split must be in temporal order.
 
 Every test timestamp must be later than the latest train timestamp in its
-scope. A scope is one entity's series when the split shares entities, otherwise
-the whole series; panels without entity overlap (including ``new_entities``)
-are compared globally, as the playbook specifies.
+scope. Pooled models compare all rows globally. Independently trained models
+compare each test entity to its training rows. An undeclared shared panel
+requires agreement between the two interpretations.
 
 The check is exact: ``min(test) > max(train)`` per scope. A test timestamp
 equal to the latest train timestamp is not later, so it is a leak. Times that
@@ -21,6 +21,7 @@ from pydantic import JsonValue
 from chrona.backends._common import is_missing
 from chrona.context import AuditContext
 from chrona.detectors._split_common import (
+    evaluate_split_scope,
     json_key,
     json_time,
     precheck,
@@ -53,7 +54,9 @@ class SplitOrderDetector:
         )
         if failure is not None:
             return failure
+        return evaluate_split_scope(ctx, self.code, self._evaluate)
 
+    def _evaluate(self, ctx: AuditContext) -> Finding:
         frame = ctx.frame
         height = frame.height()
         assert ctx.split is not None  # guarded by precheck()

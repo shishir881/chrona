@@ -54,7 +54,7 @@ def _frame(
     return frame
 
 
-def _audit(data: Any, split: SplitIndices, *, horizon: int) -> chrona.AuditReport:
+def _audit(data: Any, split: SplitIndices, *, horizon: int, **kwargs: Any) -> chrona.AuditReport:
     return chrona.audit(
         data,
         target="y",
@@ -62,6 +62,7 @@ def _audit(data: Any, split: SplitIndices, *, horizon: int) -> chrona.AuditRepor
         entity="entity",
         horizon=horizon,
         split=split,
+        **kwargs,
         detectors=["LK202"],
     )
 
@@ -112,13 +113,17 @@ def test_ten_entities_with_different_ranges(backend: str) -> None:
     leak_test = tuple(index for base in range(0, 40, 4) for index in (base + 2, base + 3))
     control_test = tuple(base + 3 for base in range(0, 40, 4))
 
-    leak = _audit(frame, SplitIndices.from_positions(train, leak_test), horizon=2)
+    leak = _audit(
+        frame, SplitIndices.from_positions(train, leak_test), horizon=2, split_scope="entity"
+    )
     assert leak.overall is Verdict.LEAK
     finding = leak.findings[0]
     assert finding.evidence is not None
     assert finding.evidence.details["violations"] == 10
 
-    control = _audit(frame, SplitIndices.from_positions(train, control_test), horizon=2)
+    control = _audit(
+        frame, SplitIndices.from_positions(train, control_test), horizon=2, split_scope="entity"
+    )
     assert control.overall is Verdict.CLEAR
     assert control.findings[0].message is not None
     assert "checked 10 scope(s)" in control.findings[0].message

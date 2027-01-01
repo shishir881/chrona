@@ -4,48 +4,26 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 57 — panel scope red recipes and expanded review (expected red)
+**Micro-step:** 58 — declared training scope for panel order and gap checks
 **Branch:** `stage-3/release`
-**Last gate:** step 56 (Python 3.12.3): 1073 tests, 92.31% coverage,
-64 fast observations, zero false alarms, recall/parity/determinism 1.000,
-undetermined 0.000, max_s 4.493. Dedicated 20k × 50 repeat:
-pandas 19.205 s, polars 15.693 s; both passed with 15 completed trials.
-The step 52 published full grid at `decf7da` predates these corrections.
-**Next turn:** step 58 — implement the declared LK201/LK202 split scope.
+**Last gate:** Step 58 on Python 3.12.3. All 1122 tests passed with 92.37% coverage. The fast gate passed all 76 observations with zero false alarms and perfect recall, parity and determinism.
+**Next turn:** step 59 — LK202 observation-step boundary recipes.
 
 ## Resume here
 
-Step 57 independently assessed the expanded external review using the current
-candidate at `f389082`. The original review archive was not found locally;
-reproductions from the supplied descriptions are in
-`local-results/review-step57/`. Step 56 fixed the cited late and rare
-conditional recipe cases and now reports finite cutoff coverage, but sparse
-missing-value fills, target availability, business-day gap semantics,
-NumPy split arrays and panel-budget enforcement remain verified issues.
-The detailed review classification is in the step 57 log below.
+Step 58 implemented ADR-038. Both LK201 and LK202 accept the training scope in
+the API and CLI. Explicit pooled and independent fits on the same staggered
+panel now produce the expected findings. Omitting the declaration on the
+reviewer's panel yields UNDETERMINED with both interpretations in the message.
 
-ADR-038 defines an explicit `split_scope="global"` for pooled training and
-`split_scope="entity"` for independent per-entity models. An undeclared
-shared-entity panel must be inconclusive where the two interpretations
-disagree; preserve single-series, disjoint holdout and unambiguous behavior.
-Step 57 registered pooled leak, pooled honest and independent-model control
-recipes for LK201 and LK202. Their exact fixture geometry passed for all
-regimes/backends. The explicit argument is currently unsupported, so the
-targeted 12 observations are red; four independent undeclared-scope
-assertions also failed because both detectors returned CLEAR.
+Next (59): add red LK202 business-day and irregular observation-step recipes
+with honest boundary controls. Under a five-observation horizon, train row 99
+to test row 103 is four steps. Row 104 is exactly five. Include interleaved entity cadences when distinguishing pooled time steps from per-entity look-ahead depth. Verify the witness on
+both backends and stop after the red step.
 
-Next (58): implement the ADR-038 scope contract through the API, AuditContext,
-engine, configuration, split detectors, report scope and docs. Repeat the
-targeted benchmark, undeclared-scope assertions, existing split detector
-tests and gate. Preserve verdict proof evidence, native temporal precision,
-horizon-plus-depth logic and the existing thresholds. Business-day
-observation-step arithmetic is a separate upcoming correction.
-
-The expanded review confirmed additional release blockers and improvements,
-queued in steps 59–73 below. PyPI still contains version 0.1.0, and the existing
-tag-triggered release workflow succeeded. Do not move the published tag or
-publish the prepared patch until the confirmed blockers and complete
-release validation are resolved.
+Release remains on hold. The independent archive replay is recorded under
+`local-results/archive-verification/`. The full release benchmark, candidate
+wheels, and hosted validation remain scheduled after the detector corrections.
 
 ## Stage map
 
@@ -169,7 +147,7 @@ Each number is one micro-step and stops for review.
 | 55 | LK101 conditional late/rare dependency red recipes and honest controls | done (red) | this commit | [55](docs/learn/55-lk101-conditional-red-recipes.md) |
 | 56 | LK101 cutoff coverage, truthful reporting, performance and green recipes | done (green; performance review flag recorded) | this commit | [56](docs/learn/56-lk101-cutoff-coverage.md) |
 | 57 | LK201/LK202 pooled panel red recipes, independent-model controls and expanded review | done (red) | this commit | [57](docs/learn/57-panel-scope-red-and-review.md) |
-| 58 | LK201/LK202 implement and document declared split scope | pending | — | — |
+| 58 | LK201/LK202 implement and document declared split scope | done (green) | this commit | [58](docs/learn/58-panel-split-scope.md) |
 | 59 | LK202 irregular observation-step and business-day red recipes | pending | — | — |
 | 60 | LK202 observation-step gap contract and implementation | pending | — | — |
 | 61 | LK101 target-availability red recipes and label-passthrough controls | pending | — | — |
@@ -1414,10 +1392,25 @@ learning note 36 and this tracker.
 The user-supplied independent probes, when available, should join the
 regression and release verification work. No gate thresholds were lowered.
 
+### 58 — Declared panel training scope (2027-01-01)
+
+- Replayed the original review panel. Both detectors now explain the
+  conflicting interpretations. Explicit declarations reach the API, TOML,
+  report scope and reproducible timestamp evidence. A missing identifier
+  in a compared row makes independent training inconclusive.
+- Targeted verification: 139 tests passed and all 12 panel benchmark
+  observations matched, including chronological pooled and staggered
+  independent controls. Strict documentation built successfully.
+- Gate output is saved in `local-results/step58/final-gate.log`.
+- Archive replay additionally verified timestamp-only dependence on the
+  observed series end and a single active look-ahead at row 197 of 200.
+  Retain those witnesses for LK101 coverage and scope review in steps 63–64.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
 |---|---|
+| **Panel training scope** | Which rows a model can train on across entities. Global uses the entire training partition. Entity uses each test entity’s own training history. |
 | **Verdict** | `LEAK`, `CLEAR`, `UNDETERMINED`, or `OUT_OF_SCOPE`; see `docs/scope.md`. |
 | **Finding** | One detector's result: code, verdict, title, optional reason/evidence. |
 | **Evidence** | The reproducible proof attached to a `LEAK`; never optional. |

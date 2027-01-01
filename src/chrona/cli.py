@@ -87,6 +87,7 @@ def run(
             entity=cfg.entity,
             horizon=cfg.horizon,
             goal=cfg.goal,
+            split_scope=cfg.split_scope,
             row_semantics=cfg.row_semantics,
             split=cfg.split,
             transform_fn=cfg.transform_fn,

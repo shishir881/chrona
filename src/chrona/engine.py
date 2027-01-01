@@ -130,6 +130,7 @@ def _validate(
     time: str,
     entity: str | None,
     horizon: int,
+    split_scope: str | None,
     goal: str,
     row_semantics: str | None,
     split: SplitIndices | None,
@@ -187,6 +188,17 @@ def _validate(
                 message=f"got {horizon!r}",
             )
         )
+    if split_scope not in (None, "global", "entity"):
+        findings.append(
+            _contract_finding(Reason.SPLIT_INVALID, f"Unknown split_scope {split_scope!r}")
+        )
+    elif split_scope == "entity" and (entity is None or goal != "future_time"):
+        findings.append(
+            _contract_finding(
+                Reason.SPLIT_INVALID,
+                'split_scope="entity" requires an entity column and goal="future_time"',
+            )
+        )
     if goal not in _GOALS:
         findings.append(_contract_finding(Reason.GOAL_NOT_GIVEN, f"Unknown goal {goal!r}"))
     if row_semantics is not None and row_semantics not in _ROW_SEMANTICS:
@@ -216,6 +228,7 @@ def _scope(
     time: str,
     entity: str | None,
     horizon: int,
+    split_scope: str | None,
     goal: str,
     row_semantics: str | None,
     split: SplitIndices | None,
@@ -229,6 +242,7 @@ def _scope(
         "time": time,
         "entity": entity,
         "goal": goal,
+        "split_scope": split_scope,
         "horizon": horizon,
         "row_semantics": row_semantics,
         "rows": frame.height(),
@@ -269,6 +283,7 @@ def run_audit(
     time: str,
     entity: str | None = None,
     horizon: int = 1,
+    split_scope: Literal["global", "entity"] | None = None,
     goal: Literal["future_time", "new_entities"] = "future_time",
     row_semantics: Literal["origin", "target"] | None = None,
     split: SplitIndices | None = None,
@@ -304,6 +319,7 @@ def run_audit(
         time=time,
         entity=entity,
         horizon=horizon,
+        split_scope=split_scope,
         goal=goal,
         row_semantics=row_semantics,
         split=split,
@@ -318,6 +334,7 @@ def run_audit(
         time=time,
         entity=entity,
         horizon=horizon,
+        split_scope=split_scope,
         goal=goal,
         row_semantics=row_semantics,
         split=split,
@@ -336,6 +353,7 @@ def run_audit(
         entity=entity,
         horizon=horizon,
         row_semantics=row_semantics,
+        split_scope=split_scope,
         goal=goal,
         split=split,
         transform_fn=transform_fn,

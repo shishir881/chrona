@@ -40,13 +40,14 @@ def _frame(
     return pl.DataFrame(data)
 
 
-def _audit(data: Any, split: SplitIndices) -> chrona.AuditReport:
+def _audit(data: Any, split: SplitIndices, **kwargs: Any) -> chrona.AuditReport:
     return chrona.audit(
         data,
         target="y",
         time="t",
         entity="entity",
         split=split,
+        **kwargs,
         detectors=["LK201"],
     )
 
@@ -98,6 +99,7 @@ def test_ten_entities_with_different_ranges(backend: str) -> None:
             tuple(index for base in range(0, 40, 4) for index in (base, base + 1)),
             tuple(index for base in range(0, 40, 4) for index in (base + 2, base + 3)),
         ),
+        split_scope="entity",
     )
     assert control.overall is Verdict.CLEAR
     assert control.findings[0].message is not None
@@ -109,6 +111,7 @@ def test_ten_entities_with_different_ranges(backend: str) -> None:
             tuple(index for base in range(0, 40, 4) for index in (base, base + 3)),
             tuple(index for base in range(0, 40, 4) for index in (base + 1, base + 2)),
         ),
+        split_scope="entity",
     )
     assert leak.overall is Verdict.LEAK
     assert leak.findings[0].evidence is not None

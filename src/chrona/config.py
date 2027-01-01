@@ -32,6 +32,7 @@ _ALLOWED_KEYS: Final[frozenset[str]] = frozenset(
         "entity",
         "horizon",
         "goal",
+        "split_scope",
         "row_semantics",
         "split",
         "transform_fn",
@@ -67,6 +68,7 @@ class AuditConfig:
     seed: int
     time_budget_s: float
     detectors: tuple[str, ...] | None
+    split_scope: Literal["global", "entity"] | None = None
 
 
 def _normalise_root(raw: object) -> Mapping[str, Any]:
@@ -299,6 +301,14 @@ def load_config(
     time = _required_string(raw, "time")
     entity = _optional_string(raw, "entity")
     horizon = _int_value(raw.get("horizon", 1), "horizon", minimum=1)
+    split_scope = (
+        cast(
+            Literal["global", "entity"],
+            _parse_choice(raw, "split_scope", ("global", "entity"), "global"),
+        )
+        if "split_scope" in raw
+        else None
+    )
     goal = cast(Goal, _parse_choice(raw, "goal", ("future_time", "new_entities"), "future_time"))
     row_semantics: RowSemantics | None = None
     if "row_semantics" in raw:
@@ -349,6 +359,7 @@ def load_config(
         entity=entity,
         horizon=horizon,
         goal=goal,
+        split_scope=split_scope,
         row_semantics=row_semantics,
         split=split,
         transform_fn=transform_fn,

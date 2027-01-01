@@ -260,7 +260,7 @@ def test_test_only_entity_is_undetermined(backend: str) -> None:
     times = [START + timedelta(hours=value) for value in offsets]
     frame = _frame(backend, times, ["A", "A", "A", "A", "B", "B"])
     split = SplitIndices.from_positions((0, 1), (2, 3, 4, 5))
-    report = _audit(frame, split, horizon=2)
+    report = _audit(frame, split, split_scope="entity", horizon=2)
 
     assert report.overall is Verdict.UNDETERMINED
     finding = report.findings[0]
@@ -394,7 +394,7 @@ def test_proven_leak_wins_over_an_undecidable_scope(backend: str) -> None:
     # Entity A has a missing timestamp. Entity B's earliest test (05:00) is
     # before its latest train (06:00), so the proof still wins.
     split = SplitIndices.from_positions((0, 2, 4, 6), (1, 3, 5, 7))
-    report = _audit(frame, split, horizon=1)
+    report = _audit(frame, split, split_scope="entity", horizon=1)
 
     assert report.overall is Verdict.LEAK
     finding = report.findings[0]

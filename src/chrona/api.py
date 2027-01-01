@@ -45,6 +45,7 @@ def audit(
     time: str,
     entity: str | None = None,
     horizon: int = 1,
+    split_scope: Literal["global", "entity"] | None = None,
     goal: Literal["future_time", "new_entities"] = "future_time",
     row_semantics: Literal["origin", "target"] | None = None,
     split: SplitInput | None = None,
@@ -70,6 +71,9 @@ def audit(
         Optional entity/panel column (for example ``"symbol"``).
     horizon:
         Forecast horizon in time steps; at least 1.
+    split_scope:
+        Global for pooled training or entity for independently trained models.
+        Omit to check agreement when panel training scope is ambiguous.
     goal:
         ``"future_time"`` for forecasting later timestamps, or
         ``"new_entities"`` for generalisation to unseen entities.
@@ -120,6 +124,7 @@ def audit(
         time=time,
         entity=entity,
         horizon=horizon,
+        split_scope=split_scope,
         goal=goal,
         row_semantics=row_semantics,
         split=split_indices,

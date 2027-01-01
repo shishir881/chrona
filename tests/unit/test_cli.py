@@ -58,10 +58,12 @@ def test_clear_text_report_exits_zero(tmp_path: Path) -> None:
 
 
 def test_leak_json_report_exits_one(tmp_path: Path) -> None:
-    config = _write_config(tmp_path, train="[0, 2]", test="[1, 3]")
+    config = _write_config(tmp_path, train="[0, 2]", test="[1, 3]", extra='split_scope = "global"')
     result = CliRunner().invoke(app, ["run", str(config), "--format", "json"])
     assert result.exit_code == 1
     payload = json.loads(result.output)
+    assert payload["scope"]["split_scope"] == "global"
+    assert payload["findings"][0]["evidence"]["details"]["scope"] == "global"
     assert payload["overall"] == "LEAK"
     assert payload["findings"][0]["code"] == "LK201"
     assert "evidence" in payload["findings"][0]
