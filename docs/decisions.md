@@ -959,3 +959,18 @@ incomplete depth whenever the known lower bound cannot establish a violation.
 
 Step 59 adds four benchmark recipes. The minimum observation counts rise
 from 76 to 84 for the fast gate and from 2736 to 3024 for the full grid.
+
+## ADR-040 — Label availability on origin rows
+
+For origin-row data with an observation horizon of H, the target attached to
+entity observation i becomes available at i + H. A feature depending on that
+label at an earlier prediction origin has used unavailable information.
+Equality is the honest boundary. The declared target returned unchanged under
+its own name is a label passthrough. A separate feature derived from it must
+still be checked even when the output also includes the named label.
+
+Step 61 registers five origin-row recipes with independent single-label
+witnesses and exercises each backend. The fast observation minimum increases
+from 84 to 94 and the full minimum from 3024 to 3384. Step 62 implements
+the detector check. Evidence should distinguish publication delay from a
+read of a later input row when reporting LK101 depth to LK202.

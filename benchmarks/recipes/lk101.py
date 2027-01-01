@@ -19,6 +19,7 @@ from typing import Any
 import narwhals as nw
 
 from benchmarks.base import Case, CaseInputs, Regime, synth_frame
+from benchmarks.recipes._target_availability import target_availability_case
 from chrona.report import Verdict
 
 ROWS = 24
@@ -177,6 +178,13 @@ CONDITIONAL_CASES = (
     *_conditional_pair(name="tail", start=98),
     *_conditional_pair(name="rare", start=None),
 )
+TARGET_CASES = (
+    target_availability_case("alias"),
+    target_availability_case("short-lag"),
+    target_availability_case("just-early"),
+    target_availability_case("on-time"),
+    target_availability_case("passthrough"),
+)
 ALL_CASES = (
     SHIFT_LEAK,
     SHIFT_CONTROL,
@@ -185,4 +193,5 @@ ALL_CASES = (
     GLOBAL_MEAN_LEAK,
     GLOBAL_MEAN_CONTROL,
     *CONDITIONAL_CASES,
+    *TARGET_CASES,
 )

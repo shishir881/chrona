@@ -4,22 +4,22 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 60 — LK202 observation-step comparisons (green)
+**Micro-step:** 61 — LK101 target-availability recipes (expected red)
 **Branch:** `stage-3/release`
 **Last gate:** Step 60. 1154 tests passed with 92.33% coverage. The 84-observation fast gate passed with zero false alarms.
-**Next turn:** step 61 — target-availability red recipes.
+**Next turn:** step 62 — implement LK101 target availability.
 
 ## Resume here
 
-Step 60 resolved the short business-day and irregular observation gaps.
-The original review probe now reports LEAK for four observations and CLEAR
-for exactly five. In pooled panels, LK202 applies each measured depth on
-its entity before counting the remaining horizon globally.
+Step 61 reproduced six false CLEAR findings across both backends. At horizon
+seven a label copy and lags of one and six all clear. The exact seven-step
+lag and unchanged label alongside an independent feature also clear as expected.
 
-Next (61): add red LK101 target-availability recipes with horizon-boundary
-and label-passthrough controls. Distinguish the declared target in output
-from a feature built using a label unavailable at its prediction origin.
-Run the targeted benchmark and stop after the red step.
+Next (62): implement target-availability checks under ADR-040, with
+deterministic evidence identifying the feature, label, entity and availability
+boundary. Preserve genuine label passthrough and distinguish publication delay
+from future-row depth in LK202. Run the new recipes, existing perturbation
+and split tests, and the full gate.
 
 Release remains on hold. The independent archive replay is recorded under
 `local-results/archive-verification/`. The full release benchmark, candidate
@@ -150,7 +150,7 @@ Each number is one micro-step and stops for review.
 | 58 | LK201/LK202 implement and document declared split scope | done (green) | this commit | [58](docs/learn/58-panel-split-scope.md) |
 | 59 | LK202 irregular observation-step and business-day red recipes | done (expected red) | this commit | [59](docs/learn/59-observation-gap-red.md) |
 | 60 | LK202 observation-step gap contract and implementation | done (green) | this commit | [60](docs/learn/60-observation-step-gaps.md) |
-| 61 | LK101 target-availability red recipes and label-passthrough controls | pending | — | — |
+| 61 | LK101 target-availability red recipes and label-passthrough controls | done (expected red) | this commit | [61](docs/learn/61-target-availability-red.md) |
 | 62 | LK101 target availability in observation steps and deterministic evidence | pending | — | — |
 | 63 | LK101 sparse missing-origin and panel-budget red regressions | pending | — | — |
 | 64 | LK101 missing-origin coverage and bounded lazy trial construction | pending | — | — |
@@ -1434,10 +1434,20 @@ observations=84 minimum=84
 GATE PASSED: lint, types, tests, benchmark
 ```
 
+### 61 — Origin-row label availability
+
+- Five recipes with paired single-label witnesses, including a label returned
+  alongside its aliased feature. Geometry and harness tests: 35 passed.
+- Filtered benchmark: six expected LEAK findings returned CLEAR, four
+  expected CLEAR controls returned CLEAR; parity and determinism 1.000,
+  recall 0.000. Evidence is in `local-results/step61/benchmark.log`.
+- Lint and strict typing passed. Full gate deferred to the green step.
+
 ## Glossary
 
 | Term | Meaning in Chrona |
 |---|---|
+| **Label passthrough** | The declared target returned unchanged under its original name alongside feature outputs. |
 | **Depth endpoint** | Timestamp reached by advancing the last training observation on its own entity by the measured look-ahead depth. The pooled horizon begins at the latest such endpoint. |
 | **Observation-step distance** | Number of distinct observed timestamps strictly after the training boundary and through the test boundary on the applicable series. Equal timestamps are zero steps apart. |
 | **Panel training scope** | Which rows a model can train on across entities. Global uses the entire training partition. Entity uses each test entity’s own training history. |
