@@ -4,21 +4,16 @@ Required gap = ``horizon + look-ahead depth`` time steps. The depth comes from
 LK101 through the evidence store; if LK101 did not run, depth 0 is assumed and
 the finding states that depth was not measured (ADR-004).
 
-The time step is inferred from the observed non-missing timestamps in the
-scope: the smallest positive difference between consecutive distinct
-timestamps. That keeps ``horizon`` meaning "one step" for hourly, daily, or
-numeric axes without asking the caller to declare a frequency. If no positive
-step exists, the detector cannot compare the gaps and returns ``UNDETERMINED``.
-
-Measured gap = earliest test time minus latest train time per scope. It is a
-leak only when measured < required; equality is clear. Missing or incomparable
-timestamps make a scope undecidable, and a proven leak in any scope still wins.
+Gap decisions count distinct observed timestamps. Elapsed time and minimum
+spacing provide additional evidence. In pooled panels LK101's entity depth
+advances on the source entity before the horizon advances on the pooled axis.
 """
 
 from __future__ import annotations
 
 import math
-from datetime import timedelta
+from bisect import bisect_left
+from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from typing import Any, ClassVar, Final
 
@@ -103,15 +98,31 @@ def _infer_step(values: list[Any]) -> Any | None:
     return _normalize_gap(step)
 
 
-def _scope_axis(
-    label: Any,
+def _pooled_depth_boundary(
+    train_rows: list[int],
     times: list[Any],
     entities: list[Any],
-) -> list[Any]:
-    if label is None:
-        return list(times)
-    key = freeze(label)
-    return [value for value, entity in zip(times, entities, strict=True) if freeze(entity) == key]
+    axes: dict[Any, list[Any]],
+    depths: dict[Any, int],
+) -> tuple[Any, Any, Any, int, bool]:
+    """Find the latest depth-adjusted endpoint among the training entities."""
+    latest: dict[Any, int] = {}
+    for row in train_rows:
+        key = freeze(entities[row])
+        if key not in latest or times[row] > times[latest[key]]:
+            latest[key] = row
+    boundaries = []
+    truncated = False
+    for key, row in latest.items():
+        axis = axes[key]
+        depth = depths.get(key, 0)
+        endpoint = bisect_left(axis, times[row]) + depth
+        truncated |= endpoint >= len(axis)
+        # Even the last available observation can establish a shortfall.
+        end = axis[min(endpoint, len(axis) - 1)]
+        boundaries.append((end, times[row], entities[row], depth))
+    end, train, entity, depth = max(boundaries, key=lambda boundary: boundary[0])
+    return end, train, entity, depth, truncated
 
 
 def _describe_gap(value: Any, *, nanoseconds: bool) -> str:
@@ -170,19 +181,33 @@ class GapDetector:
             ctx.evidence.get("lookahead_depth_incomplete", False)
             or ctx.evidence.get("lookahead_depth_sampled", False)
         )
-        required_steps = ctx.horizon + depth
-
+        entity_depths: dict[Any, int] | None = ctx.evidence.get("lookahead_entity_depths")
         frame = ctx.frame
-        height = frame.height()
-        assert ctx.split is not None  # guarded by precheck()
         times = split_times(ctx)
+        # Python wall-clock comparison can collapse the repeated hour during
+        # a DST fold. Preserve physical ordering across offset transitions.
+        offsets = {t.utcoffset() for t in times if isinstance(t, datetime) and t.tzinfo is not None}
+        if len(offsets) > 1:
+            times = [
+                t.astimezone(UTC) if isinstance(t, datetime) and t.tzinfo else t for t in times
+            ]
         nanoseconds = any(isinstance(value, TemporalPoint) for value in times)
-        entities = frame.column(ctx.entity) if ctx.entity is not None else [None] * height
+        entities = frame.column(ctx.entity) if ctx.entity is not None else [None] * len(times)
         scopes = split_scopes(ctx, entities)
-        global_step = _infer_step(times)
-
-        violations: list[tuple[Any, Any, Any, Any, Any, Any, int, int]] = []
-        checked: list[tuple[Any, Any, Any, Any]] = []
+        by_entity: dict[Any, set[Any]] = {}
+        for entity, time in zip(entities, times, strict=True):
+            if not is_missing(time):
+                by_entity.setdefault(freeze(entity), set()).add(time)
+        try:
+            axes = {key: sorted(values) for key, values in by_entity.items()}
+            global_axis = sorted(set().union(*by_entity.values()))
+        except TypeError:
+            return undetermined(
+                self.code, Reason.TIES_UNORDERABLE, "Observed timestamps cannot be ordered"
+            )
+        global_step = _infer_step(global_axis)
+        violations: list[dict[str, JsonValue]] = []
+        checked: list[tuple[int, Any, Any]] = []
         unorderable = False
         test_only: list[Any] = []
         missing_step: list[Any] = []
@@ -201,73 +226,77 @@ class GapDetector:
             try:
                 latest_train = max(train_times)
                 earliest_test = min(test_times)
-                measured = _normalize_gap(_time_difference(earliest_test, latest_train))
             except TypeError:
                 unorderable = True
                 continue
 
-            step = _infer_step(_scope_axis(label, times, entities))
+            axis = global_axis if label is None else axes[freeze(label)]
+            step = global_step if label is None else _infer_step(axis)
             if step is None:
                 step = global_step
             if step is None:
                 missing_step.append(label)
                 continue
-            try:
-                required = step * required_steps
-                is_short = bool(measured < required)
-            except TypeError:
-                unorderable = True
-                continue
 
-            checked.append((label, measured, required, step))
-            if is_short:
-                violations.append(
-                    (
-                        label,
-                        latest_train,
-                        earliest_test,
-                        measured,
-                        required,
-                        step,
-                        len(train_rows),
-                        len(test_rows),
-                    )
+            end = latest_train
+            source = label
+            scope_depth = depth if entity_depths is None else entity_depths.get(freeze(label), 0)
+            remaining = ctx.horizon + scope_depth
+            pooled = label is None and ctx.entity is not None and depth > 0
+            if pooled:
+                # With only a legacy aggregate depth we can still test the
+                # horizon, but cannot safely attribute depth to any entity.
+                if entity_depths is None:
+                    incomplete = True
+                end, latest_train, source, scope_depth, truncated = _pooled_depth_boundary(
+                    train_rows, times, entities, axes, entity_depths or {}
                 )
-
-        if violations:
-            (
-                label,
-                latest_train,
-                earliest_test,
-                measured,
-                required,
-                step,
-                train_count,
-                test_count,
-            ) = violations[0]
+                incomplete |= truncated
+                remaining = ctx.horizon
+            start_rank = bisect_left(axis, latest_train)
+            test_rank = bisect_left(axis, earliest_test)
+            observed = test_rank - start_rank
+            available = test_rank - bisect_left(axis, end)
+            measured = _normalize_gap(_time_difference(earliest_test, latest_train))
+            required = _time_difference(end, latest_train) + step * remaining
+            checked.append((available - remaining, measured, required))
+            if available >= remaining:
+                continue
             details: dict[str, JsonValue] = {
                 "scope": "global" if label is None else "entity",
                 "train_time": json_time(latest_train),
                 "test_time": json_time(earliest_test),
+                "observed_steps": observed,
                 "measured_gap": _encode_gap(measured, nanoseconds=nanoseconds),
                 "required_gap": _encode_gap(required, nanoseconds=nanoseconds),
-                "required_steps": required_steps,
+                "required_steps": ctx.horizon + scope_depth,
                 "horizon": ctx.horizon,
-                "depth": depth,
+                "depth": scope_depth,
                 "depth_measured": depth_measured,
                 "depth_is_lower_bound": incomplete,
                 "step": _encode_gap(step, nanoseconds=nanoseconds),
-                "train_rows": train_count,
-                "test_rows": test_count,
-                "violations": len(violations),
+                "train_rows": len(train_rows),
+                "test_rows": len(test_rows),
             }
             if label is not None:
                 details["entity"] = json_key(label)
+            if pooled:
+                details["depth_entity"] = json_key(source)
+                details["depth_endpoint"] = json_time(end)
+                details["steps_after_depth"] = available
+            violations.append(details)
+
+        if violations:
+            details = violations[0]
+            details["violations"] = len(violations)
             message = (
-                f"measured gap {_describe_gap(measured, nanoseconds=nanoseconds)} < required gap "
-                f"{_describe_gap(required, nanoseconds=nanoseconds)} "
-                f"(horizon {ctx.horizon} + depth {depth})"
+                f"observed gap {details['observed_steps']} steps "
+                f"(horizon {ctx.horizon} + depth {details['depth']})"
             )
+            if "steps_after_depth" in details:
+                message += (
+                    f"; {details['steps_after_depth']} pooled steps remain after entity depth"
+                )
             if not depth_measured:
                 message += "; look-ahead depth was not measured (assumed 0)"
             if incomplete:
@@ -326,6 +355,7 @@ class GapDetector:
             )
 
         assert checked
+        surplus = min(item[0] for item in checked)
         worst = min(checked, key=lambda item: item[1] - item[2])
         depth_note = (
             f"look-ahead depth {depth} measured"
@@ -337,7 +367,8 @@ class GapDetector:
             verdict=Verdict.CLEAR,
             title="Gap between train and test meets the requirement",
             message=(
-                f"checked {len(scopes)} scope(s); smallest gap "
+                f"checked {len(scopes)} scope(s); minimum observed surplus {surplus} steps; "
+                "smallest gap "
                 f"{_describe_gap(worst[1], nanoseconds=nanoseconds)} >= required gap "
                 f"{_describe_gap(worst[2], nanoseconds=nanoseconds)} "
                 f"(horizon {ctx.horizon} + depth {depth}); "

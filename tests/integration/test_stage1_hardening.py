@@ -147,3 +147,30 @@ def test_pooled_gap_respects_entity_measured_depth(backend: str) -> None:
     assert report.scope["lookahead_depth"] == 3
     gap = next(finding for finding in report.findings if finding.code == "LK202")
     assert gap.verdict is Verdict.LEAK, gap
+    assert gap.evidence is not None
+    details = gap.evidence.details
+    assert details["depth_entity"] == "B"
+    assert details["depth"] == 3
+    assert details["observed_steps"] == 5
+    assert details["steps_after_depth"] == -1
+
+
+def test_pooled_depth_with_enough_observations_remains_inconclusive(backend: str) -> None:
+    frame = synth_frame(backend, rows=24, entities=("A", "B"))
+    # B ends training at row 5, so its depth 3 reaches row 11. A ends at
+    # row 12, with depth 1 reaching 14. The pooled horizon is met at 15.
+    report = chrona.audit(
+        frame,
+        target="y",
+        time="t",
+        entity="entity",
+        horizon=1,
+        split_scope="global",
+        split=([0, 1, 2, 3, 4, 5, 6, 8, 10, 12], range(15, 24)),
+        transform_fn=mixed_depths,
+        detectors=["LK101", "LK202"],
+    )
+    gap = next(finding for finding in report.findings if finding.code == "LK202")
+    assert report.scope["lookahead_depth"] == 3
+    assert gap.verdict is Verdict.UNDETERMINED
+    assert gap.reason is Reason.DEPTH_INCOMPLETE

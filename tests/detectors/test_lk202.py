@@ -256,9 +256,10 @@ def test_gap_zero_at_equal_timestamp_leaks(backend: str) -> None:
 
 @pytest.mark.parametrize("backend", BACKENDS)
 def test_test_only_entity_is_undetermined(backend: str) -> None:
-    offsets = [0, 1, 4, 5, 4, 5]
+    # Include an unassigned observation so A meets the two-step horizon.
+    offsets = [0, 1, 4, 5, 4, 5, 2]
     times = [START + timedelta(hours=value) for value in offsets]
-    frame = _frame(backend, times, ["A", "A", "A", "A", "B", "B"])
+    frame = _frame(backend, times, ["A", "A", "A", "A", "B", "B", "A"])
     split = SplitIndices.from_positions((0, 1), (2, 3, 4, 5))
     report = _audit(frame, split, split_scope="entity", horizon=2)
 

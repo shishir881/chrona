@@ -127,7 +127,8 @@ def test_fractional_microsecond_cadence_cannot_hide_short_gap(backend: str) -> N
 
 @pytest.mark.parametrize("backend", BACKENDS)
 def test_native_panel_cadence_and_missing_time(backend: str) -> None:
-    data = _frame(backend, [0, 1, 3, 4, 0, 5, 10, 15], entities=["A"] * 4 + ["B"] * 4)
+    # The unassigned 2ns observation gives A its exact two-step control.
+    data = _frame(backend, [0, 1, 3, 4, 0, 5, 10, 15, 2], entities=["A"] * 4 + ["B"] * 4 + ["A"])
     split = SplitIndices((0, 1, 4, 5), (2, 3, 6, 7))
     report = _audit(data, split, horizon=2, entity="entity")
     gap = next(item for item in report.findings if item.code == "LK202")

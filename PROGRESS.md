@@ -4,23 +4,22 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 59 — LK202 observation-step regressions (expected red)
+**Micro-step:** 60 — LK202 observation-step comparisons (green)
 **Branch:** `stage-3/release`
-**Last gate:** Step 58 on Python 3.12.3. All 1122 tests passed with 92.37% coverage. The fast gate passed all 76 observations with zero false alarms and perfect recall, parity and determinism.
-**Next turn:** step 60 — implement LK202 observation-step comparisons.
+**Last gate:** Step 60. 1154 tests passed with 92.33% coverage. The 84-observation fast gate passed with zero false alarms.
+**Next turn:** step 61 — target-availability red recipes.
 
 ## Resume here
 
-Step 59 reproduced false CLEAR findings on both backends for short
-business-day and irregular observation gaps. All exact-boundary controls
-cleared. The interleaved pooled depth test reproduced UNDETERMINED despite a
-known lower bound crossing the start of testing.
+Step 60 resolved the short business-day and irregular observation gaps.
+The original review probe now reports LEAK for four observations and CLEAR
+for exactly five. In pooled panels, LK202 applies each measured depth on
+its entity before counting the remaining horizon globally.
 
-Next (60): implement the observation-step contract in ADR-039. Compare
-horizon and LK101 depth using their corresponding observed axes. Preserve
-the existing order checks, conservative incomplete-depth semantics and
-native timestamp precision. Verify the step 59 paired recipes and pooled
-regressions, existing split tests, and the complete gate.
+Next (61): add red LK101 target-availability recipes with horizon-boundary
+and label-passthrough controls. Distinguish the declared target in output
+from a feature built using a label unavailable at its prediction origin.
+Run the targeted benchmark and stop after the red step.
 
 Release remains on hold. The independent archive replay is recorded under
 `local-results/archive-verification/`. The full release benchmark, candidate
@@ -150,7 +149,7 @@ Each number is one micro-step and stops for review.
 | 57 | LK201/LK202 pooled panel red recipes, independent-model controls and expanded review | done (red) | this commit | [57](docs/learn/57-panel-scope-red-and-review.md) |
 | 58 | LK201/LK202 implement and document declared split scope | done (green) | this commit | [58](docs/learn/58-panel-split-scope.md) |
 | 59 | LK202 irregular observation-step and business-day red recipes | done (expected red) | this commit | [59](docs/learn/59-observation-gap-red.md) |
-| 60 | LK202 observation-step gap contract and implementation | pending | — | — |
+| 60 | LK202 observation-step gap contract and implementation | done (green) | this commit | [60](docs/learn/60-observation-step-gaps.md) |
 | 61 | LK101 target-availability red recipes and label-passthrough controls | pending | — | — |
 | 62 | LK101 target availability in observation steps and deterministic evidence | pending | — | — |
 | 63 | LK101 sparse missing-origin and panel-budget red regressions | pending | — | — |
@@ -1416,10 +1415,30 @@ regression and release verification work. No gate thresholds were lowered.
   two expected failures. Lint and strict types passed. Evidence is in
   `local-results/step59/`. Full gate deferred to the green implementation.
 
+### 60 — Observation-step comparisons (2027-01-01)
+
+- Applied ADR-039 to single-series, independent and pooled gaps. The report
+  retains elapsed-time evidence and records signed observation distances.
+- Replayed the independent business-day probe and tested the interleaved
+  pooled violation, the incomplete-depth boundary control, the repeated
+  daylight-saving hour and native nanosecond witnesses.
+- The four new cases passed all 288 targeted full-grid observations. An early
+  gate exposed two legacy precision fixtures that depended on the earlier
+  message or cadence rule. The final gate after correction is stored in
+  `local-results/step60/final-gate.log`.
+
+```text
+1154 passed in 144.77s
+false_alarms=0 recall=1.000 undetermined=0.000 parity=1.000 determinism=1.000 max_s=4.212
+observations=84 minimum=84
+GATE PASSED: lint, types, tests, benchmark
+```
+
 ## Glossary
 
 | Term | Meaning in Chrona |
 |---|---|
+| **Depth endpoint** | Timestamp reached by advancing the last training observation on its own entity by the measured look-ahead depth. The pooled horizon begins at the latest such endpoint. |
 | **Observation-step distance** | Number of distinct observed timestamps strictly after the training boundary and through the test boundary on the applicable series. Equal timestamps are zero steps apart. |
 | **Panel training scope** | Which rows a model can train on across entities. Global uses the entire training partition. Entity uses each test entity’s own training history. |
 | **Verdict** | `LEAK`, `CLEAR`, `UNDETERMINED`, or `OUT_OF_SCOPE`; see `docs/scope.md`. |

@@ -110,3 +110,4 @@ The repository root's `PROGRESS.md` records completed commits and the next step.
 - [57 — Panel scope red recipes and expanded review](57-panel-scope-red-and-review.md)
 - [58 — Training scope for panel splits](58-panel-split-scope.md)
 - [59 — Observation-step boundary regressions](59-observation-gap-red.md)
+- [60 — Measure the embargo in observations](60-observation-step-gaps.md)

@@ -518,6 +518,7 @@ class LookaheadDetector:
 
         proofs: list[dict[str, JsonValue]] = []
         depths: list[DepthResult] = []
+        entity_depths: dict[Any, int] = {}
         checked_entities: set[Any] = set()
         incomplete = False
         n_compared = 0
@@ -624,6 +625,7 @@ class LookaheadDetector:
                 details["depth_sampled"] = depth_result.sampled
                 details["depth_probes"] = depth_result.probes
                 depths.append(depth_result)
+                entity_depths[freeze(first_entity)] = depth_result.depth
                 incomplete |= depth_result.sampled
             else:
                 details["depth_error"] = depth_error or "depth measurement failed"
@@ -653,6 +655,7 @@ class LookaheadDetector:
                 if incomplete:
                     details["depth_lower_bound"] = depth
                 ctx.evidence.set("lookahead_depth", depth)
+                ctx.evidence.set("lookahead_entity_depths", entity_depths)
                 ctx.evidence.set("lookahead_depth_sampled", incomplete)
                 ctx.evidence.set("lookahead_depth_probes", details["depth_probes"])
             ctx.evidence.set("lookahead_depth_incomplete", True)

@@ -182,3 +182,20 @@ def test_one_row_test_set(backend: str) -> None:
 
     leak = _audit(frame, SplitIndices.from_positions((0, 1, 2, 3), (4,)), horizon=2)
     assert leak.overall is Verdict.LEAK
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_repeated_local_hour_counts_as_two_instants(backend: str) -> None:
+    from datetime import UTC
+
+    zone = ZoneInfo("America/New_York")
+    times = [
+        (datetime(2024, 11, 3, 4, tzinfo=UTC) + timedelta(hours=i)).astimezone(zone)
+        for i in range(5)
+    ]
+    frame = _frame(backend, times, ["A"] * len(times))
+    for start, expected in [(2, Verdict.LEAK), (3, Verdict.CLEAR)]:
+        report = _audit(frame, SplitIndices.from_positions([1], [start]), horizon=2)
+        assert report.overall is expected
+        if expected is Verdict.LEAK:
+            assert report.findings[0].evidence.details["observed_steps"] == 1
