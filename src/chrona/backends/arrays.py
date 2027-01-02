@@ -103,6 +103,28 @@ class ArrayFrame:
     def column(self, name: str) -> list[Any]:
         return list(self._values[:, self._position(name)].tolist())
 
+    def column_dtype(self, name: str) -> str:
+        return repr(self._values[:, self._position(name)].dtype)
+
+    def target_probe(self, row: int, column: str, seed: int) -> tuple[ArrayFrame, str | None]:
+        """Preserve the array dtype and all cells outside the sampled label."""
+        position = self._position(column)
+        values = self._values.copy()
+        kind = _kind_of_array(values.dtype)
+        value = values[row, position]
+        if kind == "numeric":
+            values[row, position] = 1 if is_missing(value) or value == 0 else 0
+            mode = "numeric"
+        elif kind == "bool":
+            values[row, position] = not value
+            mode = "flip"
+        else:
+            candidates = unique_in_order(self.column(column))
+            values[row, position] = _rotate(value, candidates)
+            mode = "flip"
+        altered, changed = self.guard_alteration(ArrayFrame(values, self._columns), [row], [column])
+        return altered, mode if changed else None
+
     def exact_column_keys(self, name: str) -> list[bytes | None]:
         return [exact_value_key(value) for value in self._values[:, self._position(name)]]
 

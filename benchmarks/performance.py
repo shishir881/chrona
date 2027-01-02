@@ -55,6 +55,10 @@ def check(backend: str) -> None:
     assert coverage["planned_trials"] == coverage["completed_trials"] == 15
     assert coverage["runnable_trials"] == 15
     assert coverage["sampled"] is True
+    assert report.scope["target_availability_coverage"] == {
+        "label_observations": rows,
+        "checked_label_observations": 2,
+    }
     assert elapsed < 30
 
 

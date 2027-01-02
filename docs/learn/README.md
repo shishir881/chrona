@@ -112,3 +112,4 @@ The repository root's `PROGRESS.md` records completed commits and the next step.
 - [59 — Observation-step boundary regressions](59-observation-gap-red.md)
 - [60 — Measure the embargo in observations](60-observation-step-gaps.md)
 - [61 — When a label becomes usable](61-target-availability-red.md)
+- [62 — Prove that a feature used an unavailable label](62-target-availability.md)

@@ -30,6 +30,7 @@ from chrona.detectors._split_common import (
     json_time,
     undetermined,
 )
+from chrona.detectors._target_availability import check_target_availability
 from chrona.detectors._transform_common import (
     run_failure as _run_failure,
 )
@@ -683,6 +684,17 @@ class LookaheadDetector:
                     f"{len(unchecked)} nonempty cutoff window(s) lack a schema-preserving change"
                 ),
             )
+        label_coverage: dict[str, JsonValue] = {}
+        ctx.evidence.set("target_availability_coverage", label_coverage)
+        label_finding = check_target_availability(
+            ctx, original_output, keys, deadline, label_coverage
+        )
+        if label_finding is not None:
+            if label_finding.verdict is Verdict.LEAK:
+                # The future-row schedule completed without a witness. Label
+                # delay is already represented by horizon in the gap check.
+                ctx.evidence.set("lookahead_depth_incomplete", False)
+            return label_finding
         return Finding(
             code=self.code,
             verdict=Verdict.CLEAR,
@@ -692,6 +704,8 @@ class LookaheadDetector:
                 f"{n_trials} perturbation "
                 f"trial(s); compared {n_compared} rows; "
                 f"tested {planned_usable} of {plan.eligible_boundaries} usable boundaries; "
+                f"checked {label_coverage['checked_label_observations']} of "
+                f"{label_coverage['label_observations']} label observations; "
                 "outputs at or before the checked cutoffs were unchanged; "
                 "CLEAR applies to the tested perturbations only"
             ),

@@ -4,22 +4,22 @@ Live state for the micro-step workflow. `AGENTS.md` holds the hard rules; this
 file is the single live tracker.
 
 **Stage:** 3 — release and real-data validation
-**Micro-step:** 61 — LK101 target-availability recipes (expected red)
+**Micro-step:** 62 — LK101 target-availability witnesses (green)
 **Branch:** `stage-3/release`
-**Last gate:** Step 60. 1154 tests passed with 92.33% coverage. The 84-observation fast gate passed with zero false alarms.
-**Next turn:** step 62 — implement LK101 target availability.
+**Last gate:** Step 62. 1187 tests passed with 91.86% coverage; observations=94 minimum=94; false_alarms=0 recall=1.000 undetermined=0.000 parity=1.000 determinism=1.000 max_s=10.758.
+**Next turn:** step 63 — sparse missing-origin and panel-budget red regressions.
 
 ## Resume here
 
-Step 61 reproduced six false CLEAR findings across both backends. At horizon
-seven a label copy and lags of one and six all clear. The exact seven-step
-lag and unchanged label alongside an independent feature also clear as expected.
+Step 62 reproduced and resolved the target-label cases from the independent
+archive. Both frame backends detect unavailable labels and preserve exact
+horizon and passthrough controls. LK202 receives no extra future-row depth
+from label delay.
 
-Next (62): implement target-availability checks under ADR-040, with
-deterministic evidence identifying the feature, label, entity and availability
-boundary. Preserve genuine label passthrough and distinguish publication delay
-from future-row depth in LK202. Run the new recipes, existing perturbation
-and split tests, and the full gate.
+Next (63): add paired sparse missing-origin recipes where current sampling
+misses bfill/interpolation, and bound the panel budget regression with a
+watchdog. Include an unchanged forward-fill control. Keep this step red
+until the following implementation step.
 
 Release remains on hold. The independent archive replay is recorded under
 `local-results/archive-verification/`. The full release benchmark, candidate
@@ -151,7 +151,7 @@ Each number is one micro-step and stops for review.
 | 59 | LK202 irregular observation-step and business-day red recipes | done (expected red) | this commit | [59](docs/learn/59-observation-gap-red.md) |
 | 60 | LK202 observation-step gap contract and implementation | done (green) | this commit | [60](docs/learn/60-observation-step-gaps.md) |
 | 61 | LK101 target-availability red recipes and label-passthrough controls | done (expected red) | this commit | [61](docs/learn/61-target-availability-red.md) |
-| 62 | LK101 target availability in observation steps and deterministic evidence | pending | — | — |
+| 62 | LK101 target availability in observation steps and deterministic evidence | done (green) | this commit | [62](docs/learn/62-target-availability.md) |
 | 63 | LK101 sparse missing-origin and panel-budget red regressions | pending | — | — |
 | 64 | LK101 missing-origin coverage and bounded lazy trial construction | pending | — | — |
 | 65 | Accept validated NumPy integer split index arrays from sklearn | pending | — | — |
@@ -1443,10 +1443,29 @@ GATE PASSED: lint, types, tests, benchmark
   recall 0.000. Evidence is in `local-results/step61/benchmark.log`.
 - Lint and strict typing passed. Full gate deferred to the green step.
 
+### 62 — Target-availability witnesses (2027-01-02)
+
+- LK101 changes one label at a time, tests feature outputs before its
+  publication boundary, and repeats the triggering trial. Reports expose
+  sampled-label coverage independently of the future-row cutoff coverage.
+- Verified reordered outputs, ambiguous derived target names, both row
+  semantics, horizon equality, deterministic JSON and LK202 gap handling.
+- All ten target benchmark observations matched; 142 focused tests passed.
+  Full gate log, timing output and independent archive replay are in
+  `local-results/step62/`.
+
+```text
+1187 passed in 310.03s
+false_alarms=0 recall=1.000 undetermined=0.000 parity=1.000 determinism=1.000 max_s=10.758
+observations=94 minimum=94
+GATE PASSED: lint, types, tests, benchmark
+```
+
 ## Glossary
 
 | Term | Meaning in Chrona |
 |---|---|
+| **Label availability boundary** | First observation at which a given label can contribute to a feature at prediction time. Equality permits use. |
 | **Label passthrough** | The declared target returned unchanged under its original name alongside feature outputs. |
 | **Depth endpoint** | Timestamp reached by advancing the last training observation on its own entity by the measured look-ahead depth. The pooled horizon begins at the latest such endpoint. |
 | **Observation-step distance** | Number of distinct observed timestamps strictly after the training boundary and through the test boundary on the applicable series. Equal timestamps are zero steps apart. |

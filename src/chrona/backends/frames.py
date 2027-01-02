@@ -440,6 +440,23 @@ class Frame:
                 raise FrameError(f"time values are not orderable: {exc}") from exc
         return self.alter_rows(np.nonzero(mask)[0].tolist(), columns, mode, seed)
 
+    def target_probe(self, row: int, column: str, seed: int) -> tuple[Frame, str | None]:
+        """Return one effective, schema-preserving single-label alteration."""
+        if self.schema()[column] == "numeric":
+            values = self.column(column)
+            values[row] = 1 if is_missing(values[row]) or values[row] == 0 else 0
+            altered, changed = self.guard_alteration(
+                self._rebuild({column: values}), [row], [column]
+            )
+            if changed:
+                return altered, "numeric"
+        for mode in ("flip", "noise", "missing"):
+            altered = self.alter_rows([row], [column], mode, seed)
+            altered, changed = self.guard_alteration(altered, [row], [column])
+            if changed:
+                return altered, mode
+        return self, None
+
     def alter_rows(
         self, positions: Sequence[int], columns: Sequence[str], mode: AlterMode, seed: int
     ) -> Frame:
